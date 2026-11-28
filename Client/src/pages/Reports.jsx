@@ -17,6 +17,7 @@ import {
   Phone,
   Mail,
   Activity,
+  Trash2,
 } from "lucide-react";
 import {
   ChevronDecorativeBar,
@@ -313,7 +314,7 @@ export default function Reports() {
               {displayReports.map((report, idx) => {
                 const pat = report.patient;
                 const name = `${pat?.name || ""} ${pat?.fullName || ""}`.trim() || "Patient";
-                const cnic = pat?.cnic || "—";
+                const cnic = pat?.cnic || "";
                 const initials = getInitials(name);
                 const testItems = report.testItems || [];
                 const finalizedStr = formatFinalizedDate(report.createdAt, idx);
@@ -326,7 +327,7 @@ export default function Reports() {
                         <span className="patient-avatar-circle">{initials}</span>
                         <div className="patient-info">
                           <span className="patient-name">{name}</span>
-                          <span className="patient-cnic">{cnic}</span>
+                          {cnic && <span className="patient-cnic">{cnic}</span>}
                         </div>
                       </div>
                     </td>
@@ -355,7 +356,7 @@ export default function Reports() {
                     </td>
                     <td className="cell-created">{finalizedStr}</td>
                     <td style={{ textAlign: "right" }}>
-                      <div style={{ display: "inline-flex", gap: "12px", alignItems: "center" }}>
+                      <div className="row-actions">
                         <button
                           type="button"
                           className="btn-print-action"
@@ -369,8 +370,10 @@ export default function Reports() {
                             type="button"
                             className="action-text-btn-danger"
                             onClick={() => removeReport(report)}
+                            aria-label={`Delete report ${report.reportNo}`}
                           >
-                            Delete
+                            <Trash2 size={15} />
+                            <span>Delete</span>
                           </button>
                         )}
                       </div>

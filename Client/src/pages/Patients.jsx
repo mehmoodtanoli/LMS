@@ -161,11 +161,11 @@ export default function Patients() {
                     <td className="cell-phone">{p.phone || "—"}</td>
 
                     <td className="cell-demographics">
-                      {formatAge(p)} / {p.gender}
+                      {formatAge(p)} · {p.gender ? p.gender[0] + p.gender.slice(1).toLowerCase() : "—"}
                     </td>
 
                     <td style={{ textAlign: "right" }}>
-                      <div style={{ display: "inline-flex", gap: "10px" }}>
+                      <div className="row-actions">
                         <Link to={`/patients/${p.id}/edit`} className="action-text-btn">
                           Edit
                         </Link>

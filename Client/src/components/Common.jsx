@@ -43,4 +43,11 @@ export const formatAge = (patient) => {
   return `${patient.age} Y`;
 };
 
-export const date = (value) => (value ? new Date(value).toLocaleDateString() : "—");
+// One date style across the app, e.g. "29 Nov 2026".
+export const date = (value) =>
+  value
+    ? new Date(value).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })
+    : "—";
+
+export const roleLabel = (role) =>
+  ({ SUPERADMIN: "Super admin", LAB_ADMIN: "Lab admin", LAB_TECH: "Lab technician" })[role] || "Staff";

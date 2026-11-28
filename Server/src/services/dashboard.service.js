@@ -29,11 +29,14 @@ async function getDashboardStatistics({ user, now = new Date() }) {
     ...(laboratoryId ? { laboratoryId } : {}),
   };
   const orderWhere = laboratoryId ? { laboratoryId } : {};
-  const resultWhere = {
-    status: "PENDING",
-    ...(laboratoryId
-      ? { orderedTestItem: { order: { laboratoryId } } }
-      : {}),
+  // Tests still waiting for a final result: no result yet, or not finalized,
+  // on orders that are still open.
+  const pendingItemWhere = {
+    order: {
+      status: { in: ["PENDING", "IN_PROGRESS"] },
+      ...(laboratoryId ? { laboratoryId } : {}),
+    },
+    OR: [{ result: { is: null } }, { result: { status: { not: "FINALIZED" } } }],
   };
   const reportWhere = {
     status: "FINAL",
@@ -77,7 +80,7 @@ async function getDashboardStatistics({ user, now = new Date() }) {
     recentOrders,
     activeWorkOrders,
   ] = await Promise.all([
-    prisma.result.count({ where: resultWhere }),
+    prisma.orderedTestItem.count({ where: pendingItemWhere }),
     prisma.$queryRaw`
       SELECT COALESCE(SUM(order_totals.total_amount - order_payments.paid_amount), 0) AS amount
       FROM (

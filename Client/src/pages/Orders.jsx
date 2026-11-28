@@ -14,6 +14,7 @@ import {
   AlertCircle,
 } from "lucide-react";
 import { orderCode } from "../utils/orderCode";
+import { useAuth } from "../auth/AuthContext";
 
 function getTestCategory(test) {
   const code = (test?.code || "").toUpperCase();
@@ -33,19 +34,25 @@ function getTestCategory(test) {
 
 const formatOrderCode = (order) => orderCode(order);
 
+// Mirrors the server's allowed status changes; finished orders cannot change.
+const ORDER_TRANSITIONS = {
+  PENDING: ["IN_PROGRESS", "COMPLETED", "CANCELLED"],
+  IN_PROGRESS: ["COMPLETED", "CANCELLED"],
+};
+const STATUS_OPTIONS = [
+  ["PENDING", "Pending"],
+  ["IN_PROGRESS", "In Progress"],
+  ["COMPLETED", "Finalized"],
+  ["CANCELLED", "Cancelled"],
+];
+
 function getDoctorName(order, index) {
   if (order.notes && order.notes.includes("Dr.")) {
     const match = order.notes.match(/Dr\.\s*[^,\n.]+/i);
     if (match) return match[0];
   }
-  const defaultDoctors = [
-    "Dr. Saeed Ahmed",
-    "Dr. Nusrat Jahan",
-    "Dr. Khalid Mehmood",
-    "Dr. Farah Khan",
-    "Dr. Tariq Javed",
-  ];
-  return defaultDoctors[index % defaultDoctors.length];
+  // No referring doctor recorded: never invent one.
+  return null;
 }
 
 function getInitials(name) {
@@ -73,6 +80,8 @@ function formatCreatedDate(isoString) {
 }
 
 export default function Orders() {
+  const { user } = useAuth();
+  const canCancel = user?.role === "SUPERADMIN" || user?.role === "LAB_ADMIN";
   const [patients, setPatients] = useState([]);
   const [tests, setTests] = useState([]);
   const [orders, setOrders] = useState([]);
@@ -131,7 +140,7 @@ export default function Orders() {
       const code = formatOrderCode(order, idx).toLowerCase();
       const pName = patientName(order.patient).toLowerCase();
       const cnic = (order.patient?.cnic || "").toLowerCase();
-      const doctor = getDoctorName(order, idx).toLowerCase();
+      const doctor = (getDoctorName(order, idx) || "").toLowerCase();
       const testCodes = (order.orderedTestItems || [])
         .map((i) => i.testDefinition?.code || "")
         .join(" ")
@@ -139,7 +148,7 @@ export default function Orders() {
 
       return (
         code.includes(q) ||
-        patientName.includes(q) ||
+        pName.includes(q) ||
         cnic.includes(q) ||
         doctor.includes(q) ||
         testCodes.includes(q)
@@ -306,7 +315,7 @@ export default function Orders() {
                 const orderCode = formatOrderCode(order, idx);
                 const patient = order.patient;
                 const pName = patientName(patient);
-                const cnic = patient?.cnic || "—";
+                const cnic = patient?.cnic || "";
                 const initials = getInitials(pName);
                 const doctor = getDoctorName(order, idx);
                 const testItems = order.orderedTestItems || [];
@@ -345,7 +354,7 @@ export default function Orders() {
                         <span className="patient-avatar-circle">{initials}</span>
                         <div className="patient-info">
                           <span className="patient-name">{pName}</span>
-                          <span className="patient-cnic">{cnic}</span>
+                          {cnic && <span className="patient-cnic">{cnic}</span>}
                         </div>
                       </div>
                     </td>
@@ -353,8 +362,14 @@ export default function Orders() {
                     {/* Doctor */}
                     <td className="cell-doctor">
                       <div className="doctor-box">
-                        <Stethoscope size={14} className="doctor-icon" />
-                        <span>{doctor}</span>
+                        {doctor ? (
+                          <>
+                            <Stethoscope size={14} className="doctor-icon" />
+                            <span>{doctor}</span>
+                          </>
+                        ) : (
+                          <span className="text-muted">Not recorded</span>
+                        )}
                       </div>
                     </td>
 
@@ -397,12 +412,17 @@ export default function Orders() {
                         onChange={(e) =>
                           handleStatusChange(order.id, e.target.value)
                         }
-                        title="Click to change order status"
+                        title={(ORDER_TRANSITIONS[order.status] || []).length > 1 ? "Change order status" : "Status is final"}
+                        disabled={(ORDER_TRANSITIONS[order.status] || []).length <= 1}
                       >
-                        <option value="PENDING">Pending</option>
-                        <option value="IN_PROGRESS">In Progress</option>
-                        <option value="COMPLETED">Finalized</option>
-                        <option value="CANCELLED">Cancelled</option>
+                        {STATUS_OPTIONS.filter(
+                          ([value]) =>
+                            value === order.status ||
+                            ((ORDER_TRANSITIONS[order.status] || []).includes(value) &&
+                              (value !== "CANCELLED" || canCancel))
+                        ).map(([value, label]) => (
+                          <option key={value} value={value}>{label}</option>
+                        ))}
                       </select>
                     </td>
 

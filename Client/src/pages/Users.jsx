@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { adminUsersApi, laboratoriesApi } from "../api/resources";
 import { apiError } from "../api/client";
-import { Empty, ErrorMessage, Loading, date } from "../components/Common";
+import { Empty, ErrorMessage, Loading, date, roleLabel } from "../components/Common";
 import { useAuth } from "../auth/AuthContext";
 import {
   Users as UsersIcon,
@@ -109,7 +109,7 @@ export default function Users() {
                     </td>
 
                     <td>
-                      <span className="test-tag">{u.role}</span>
+                      <span className="test-tag">{roleLabel(u.role)}</span>
                     </td>
 
                     <td className="cell-param-name">
@@ -406,7 +406,7 @@ export function UserDetail() {
           <div>
             <h1 className="page-title">{user.email}</h1>
             <p className="page-subtitle">
-              Role: <strong>{user.role}</strong> · Status:{" "}
+              Role: <strong>{roleLabel(user.role)}</strong> · Status:{" "}
               <span
                 className={`status-pill ${
                   user.isActive
@@ -451,7 +451,7 @@ export function UserDetail() {
           <Shield size={18} className="summary-card-icon" />
           <div>
             <span className="summary-card-lbl">Access Level</span>
-            <span className="summary-card-val">{user.role}</span>
+            <span className="summary-card-val">{roleLabel(user.role)}</span>
           </div>
         </div>
 

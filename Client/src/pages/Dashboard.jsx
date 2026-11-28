@@ -90,7 +90,7 @@ export default function Dashboard() {
         {/* Card 2: Unpaid Orders */}
         <div className="stat-card">
           <div className="stat-card-header">
-            <span className="stat-label">Unpaid Orders</span>
+            <span className="stat-label">Outstanding dues</span>
             <span className="currency-symbol-icon">Rs</span>
           </div>
           <div className="stat-value">Rs {Number(unpaidOrdersAmount || 0).toLocaleString()}</div>

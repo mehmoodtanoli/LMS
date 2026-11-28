@@ -376,28 +376,30 @@ export default function Results() {
                 <span className="patient-avatar-circle">{initials}</span>
                 <div className="patient-info">
                   <span className="patient-name">{pName}</span>
-                  <span className="patient-cnic">CNIC: {cnic}</span>
+                  {patient?.cnic && <span className="patient-cnic">CNIC: {patient.cnic}</span>}
                 </div>
               </div>
             </div>
 
             <div className="patient-banner-right">
               <div className="meta-item">
-                <span className="meta-lbl">Order Ref</span>
+                <span className="meta-lbl">Order</span>
                 <span className="meta-val">{orderNumStr}</span>
               </div>
               <div className="meta-item">
-                <span className="meta-lbl">Result Status</span>
+                <span className="meta-lbl">Result status</span>
                 <span
                   className={`status-pill ${
                     isFinalized
-                      ? "status-badge-completed"
+                      ? "status-badge-finalized"
                       : activeItem?.result?.status === "COMPLETED"
                       ? "status-badge-inprogress"
                       : "status-badge-pending"
                   }`}
                 >
-                  {activeItem?.result?.status || "PENDING"}
+                  {{ FINALIZED: "Finalized", COMPLETED: "Completed", IN_PROGRESS: "In progress" }[
+                    activeItem?.result?.status
+                  ] || "Pending"}
                 </span>
               </div>
             </div>
