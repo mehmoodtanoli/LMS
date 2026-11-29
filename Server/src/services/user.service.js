@@ -9,7 +9,7 @@ import {
 } from "../utils/validators.js";
 import { recordAuditLog } from "../utils/audit.js";
 
-const VALID_ROLES = ["SUPERADMIN", "LAB_ADMIN", "LAB_TECH"];
+const VALID_ROLES = ["SUPERADMIN", "SUPPORT_STAFF", "LAB_ADMIN", "LAB_TECH"];
 const PRIVILEGED_ROLES = ["SUPERADMIN", "LAB_ADMIN"];
 
 const userSelect = {

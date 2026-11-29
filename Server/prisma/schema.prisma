@@ -32,18 +32,19 @@ model Laboratory {
 }
 
 model User {
-  id                String          @id @default(uuid()) @db.Uuid
-  email             String          @unique
-  passwordHash      String
-  role              UserRole
-  laboratoryId      String?         @db.Uuid
-  createdAt         DateTime        @default(now())
-  updatedAt         DateTime        @updatedAt
-  isActive          Boolean         @default(true)
-  passwordChangedAt DateTime?
-  laboratory        Laboratory?     @relation(fields: [laboratoryId], references: [id])
-  supportTickets    SupportTicket[]
-  finalizedResults  Result[]        @relation("ResultFinalizedBy")
+  id                   String               @id @default(uuid()) @db.Uuid
+  email                String               @unique
+  passwordHash         String
+  role                 UserRole
+  laboratoryId         String?              @db.Uuid
+  createdAt            DateTime             @default(now())
+  updatedAt            DateTime             @updatedAt
+  isActive             Boolean              @default(true)
+  passwordChangedAt    DateTime?
+  laboratory           Laboratory?          @relation(fields: [laboratoryId], references: [id])
+  supportTickets       SupportTicket[]
+  supportTicketReplies SupportTicketReply[]
+  finalizedResults     Result[]             @relation("ResultFinalizedBy")
 
   @@index([laboratoryId])
   @@map("users")
@@ -242,10 +243,27 @@ model SupportTicket {
   updatedAt      DateTime              @updatedAt
   laboratory     Laboratory?           @relation(fields: [laboratoryId], references: [id], onDelete: SetNull)
   user           User                  @relation(fields: [userId], references: [id], onDelete: Restrict)
+  replies        SupportTicketReply[]
 
   @@index([laboratoryId])
   @@index([userId, createdAt])
+  @@index([status, createdAt])
   @@map("support_tickets")
+}
+
+model SupportTicketReply {
+  id        String   @id @default(uuid()) @db.Uuid
+  ticketId  String   @db.Uuid
+  userId    String   @db.Uuid
+  message   String   @db.Text
+  createdAt DateTime @default(now())
+
+  ticket SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  user   User          @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([ticketId, createdAt])
+  @@index([userId])
+  @@map("support_ticket_replies")
 }
 
 enum SupportTicketCategory {
@@ -265,6 +283,7 @@ enum SupportTicketStatus {
 
 enum UserRole {
   SUPERADMIN
+  SUPPORT_STAFF
   LAB_ADMIN
   LAB_TECH
 }
