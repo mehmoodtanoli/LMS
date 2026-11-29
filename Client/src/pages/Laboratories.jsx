@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { laboratoriesApi } from "../api/resources";
 import { apiError } from "../api/client";
-import { Empty, ErrorMessage, Loading, date } from "../components/Common";
+import { Empty, ErrorMessage, Loading, date, roleLabel } from "../components/Common";
 import {
   Building2,
   Plus,
@@ -419,7 +419,7 @@ export function LaboratoryDetail() {
                 <tr key={u.id}>
                   <td className="cell-patient-name">{u.email}</td>
                   <td>
-                    <span className="test-tag">{u.role}</span>
+                    <span className="test-tag">{roleLabel(u.role)}</span>
                   </td>
                   <td>
                     <span

@@ -179,7 +179,7 @@ export default function Tests() {
 
                     {/* Actions */}
                     <td style={{ textAlign: "right" }}>
-                      <div style={{ display: "inline-flex", gap: "10px" }}>
+                      <div className="row-actions">
                         <Link
                           to={`/admin/tests/${test.id}`}
                           className="action-text-btn"

@@ -315,7 +315,7 @@ a {
 .user-role-badge {
   color: #93c5fd;
   font-size: 0.7rem;
-  text-transform: capitalize;
+  text-transform: none;
 }
 
 .sidebar-logout-btn {
@@ -2880,4 +2880,142 @@ a {
   padding: 6px 16px;
   border-radius: var(--radius-md);
   border: 1px dashed #22c55e;
+}
+
+/* ==========================================================================
+   UI/UX polish: layout and interaction only, existing colors and tokens.
+   ========================================================================== */
+
+/* Button labels never wrap ("View & Print" was breaking into three lines). */
+.btn-primary-action,
+.btn-cancel,
+.btn-print-action,
+.action-text-btn,
+.action-text-btn-danger {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* Row actions read as buttons with a real click target, same colors as before. */
+.action-text-btn,
+.action-text-btn-danger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.action-text-btn:hover {
+  text-decoration: none;
+  background: #eff6ff;
+  border-color: #bfdbfe;
+}
+.action-text-btn-danger:hover {
+  text-decoration: none;
+  background: var(--accent-danger-bg);
+  border-color: var(--accent-danger-border);
+}
+
+/* Shared wrapper for the buttons at the end of a table row. */
+.row-actions {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  flex-wrap: nowrap;
+}
+
+/* Codes, amounts, dates and actions stay on one line; long names may wrap. */
+.clean-table .cell-order-num,
+.clean-table .cell-amount,
+.clean-table .cell-created,
+.clean-table .cell-status,
+.clean-table td:last-child {
+  white-space: nowrap;
+}
+.clean-table th {
+  white-space: nowrap;
+}
+
+/* Visible keyboard focus everywhere (mouse clicks keep the current look). */
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 2px;
+}
+
+/* Disabled buttons explain themselves through the cursor. */
+button:disabled {
+  cursor: not-allowed;
+}
+
+/* Label/value pairs in page headers (Result Entry order info). */
+.meta-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+}
+.meta-line strong {
+  color: var(--text-primary);
+  font-weight: 600;
+  margin-left: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
+.text-muted {
+  color: var(--text-muted);
+}
+.status-select-badge:disabled {
+  cursor: default;
+  opacity: 1;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+/* Result Entry: patient and order summary bar (was unstyled, labels ran into values). */
+.patient-banner-clean {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  padding: 14px 18px;
+  margin-bottom: 16px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+.patient-banner-right {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 28px;
+}
+.meta-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.meta-lbl {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  font-weight: 500;
+}
+.meta-val {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
 }

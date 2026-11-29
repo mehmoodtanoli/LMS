@@ -1,3 +1,4 @@
+import { roleLabel } from "../components/Common";
 import { useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
@@ -220,7 +221,7 @@ export default function AppShell() {
             <div className="user-details">
               <span className="user-name">{userDisplayName}</span>
               <span className="user-role-badge">
-                {user?.role?.toLowerCase() || "operator"}
+                {roleLabel(user?.role)}
               </span>
             </div>
             <button

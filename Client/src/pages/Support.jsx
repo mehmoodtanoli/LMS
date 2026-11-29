@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useAuth } from "../auth/AuthContext";
 import { supportApi } from "../api/resources";
 import { apiError } from "../api/client";
-import { ErrorMessage } from "../components/Common";
+import { ErrorMessage, roleLabel } from "../components/Common";
 import {
   LifeBuoy,
   MessageCircle,
@@ -68,7 +68,7 @@ export default function Support() {
       ? "System Administrator"
       : user?.laboratory?.name || "Independent Laboratory";
 
-  const userRole = user?.role || "USER";
+  const userRole = roleLabel(user?.role);
   const userEmail = user?.email || "Unknown";
 
   const getWhatsAppLink = () => {

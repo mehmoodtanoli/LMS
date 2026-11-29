@@ -39,7 +39,6 @@ export default function Payments() {
     notes: "",
   });
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("ALL");
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -189,17 +188,23 @@ export default function Payments() {
       .reduce((sum, p) => sum + Number(p.amount || 0), 0);
   }, [payments]);
 
+  // Outstanding = finalized bills minus what was paid against them.
+  // (Payment rows are receipts and are always PAID, so dues come from orders.)
   const totalPending = useMemo(() => {
-    return payments
-      .filter((p) => p.status === "UNPAID" || p.status === "PARTIALLY_PAID")
-      .reduce((sum, p) => sum + Number(p.amount || 0), 0);
-  }, [payments]);
+    const paidByOrder = {};
+    for (const p of payments) {
+      if (p.status !== "PAID") continue;
+      const id = p.orderId || p.order?.id;
+      paidByOrder[id] = (paidByOrder[id] || 0) + Number(p.amount || 0);
+    }
+    return orders
+      .filter((o) => o.status !== "CANCELLED" && o.totalAmount !== null && o.totalAmount !== undefined)
+      .reduce((sum, o) => sum + Math.max(0, Number(o.totalAmount) - (paidByOrder[o.id] || 0)), 0);
+  }, [payments, orders]);
 
   // Filtered payments
   const filteredPayments = useMemo(() => {
     return payments.filter((p) => {
-      const s = (p.status || "UNPAID").toUpperCase();
-      if (statusFilter !== "ALL" && s !== statusFilter) return false;
 
       if (!search.trim()) return true;
       const q = search.toLowerCase();
@@ -207,7 +212,7 @@ export default function Payments() {
       const notes = (p.notes || "").toLowerCase();
       return pName.includes(q) || notes.includes(q);
     });
-  }, [payments, statusFilter, search]);
+  }, [payments, search]);
 
   return (
     <div className="payments-page">
@@ -244,7 +249,7 @@ export default function Payments() {
       <div className="metrics-row-top" style={{ marginBottom: "24px" }}>
         <div className="stat-card stat-card-prominent">
           <div className="stat-card-header">
-            <span className="stat-label">Total Revenue Collected</span>
+            <span className="stat-label">Total collected</span>
             <CreditCard size={18} className="stat-icon-prominent" />
           </div>
           <div className="stat-value">Rs {totalCollected.toLocaleString()}</div>
@@ -252,7 +257,7 @@ export default function Payments() {
 
         <div className="stat-card">
           <div className="stat-card-header">
-            <span className="stat-label">Pending / Unpaid Dues</span>
+            <span className="stat-label">Outstanding dues</span>
             <Clock size={18} className="stat-icon-neutral" />
           </div>
           <div className="stat-value">Rs {totalPending.toLocaleString()}</div>
@@ -260,7 +265,7 @@ export default function Payments() {
 
         <div className="stat-card">
           <div className="stat-card-header">
-            <span className="stat-label">Total Transactions</span>
+            <span className="stat-label">Payments recorded</span>
             <span className="currency-symbol-icon">#</span>
           </div>
           <div className="stat-value">{payments.length}</div>
@@ -279,22 +284,6 @@ export default function Payments() {
           />
         </div>
 
-        <div className="filter-pill-group">
-          {[
-            { id: "ALL", label: "All" },
-            { id: "PAID", label: "Paid" },
-            { id: "UNPAID", label: "Unpaid" },
-            { id: "PARTIALLY_PAID", label: "Partial" },
-          ].map((pill) => (
-            <button
-              key={pill.id}
-              className={`filter-pill-btn ${statusFilter === pill.id ? "active" : ""}`}
-              onClick={() => setStatusFilter(pill.id)}
-            >
-              {pill.label}
-            </button>
-          ))}
-        </div>
       </div>
 
       {/* Table */}
@@ -327,9 +316,9 @@ export default function Payments() {
                         <span className="patient-avatar-circle">{initials}</span>
                         <div className="patient-info">
                           <span className="patient-name">{pName}</span>
-                          <span className="patient-cnic">
-                            {payment.order?.patient?.cnic || "—"}
-                          </span>
+                          {payment.order?.patient?.cnic && (
+                            <span className="patient-cnic">{payment.order.patient.cnic}</span>
+                          )}
                         </div>
                       </div>
                     </td>
@@ -346,13 +335,13 @@ export default function Payments() {
                       <span
                         className={`status-pill ${
                           payment.status === "PAID"
-                            ? "status-badge-completed"
+                            ? "status-badge-finalized"
                             : payment.status === "PARTIALLY_PAID"
                             ? "status-badge-inprogress"
                             : "status-badge-pending"
                         }`}
                       >
-                        {payment.status}
+                        {{ PAID: "Paid", PARTIALLY_PAID: "Partially paid", PENDING: "Pending", REFUNDED: "Refunded" }[payment.status] || payment.status}
                       </span>
                     </td>
 
@@ -362,11 +351,11 @@ export default function Payments() {
                     <td>
                       <button
                         type="button"
-                        className="btn-secondary-action receipt-print-action"
+                        className="btn-print-action receipt-print-action"
                         onClick={() => handlePrint(payment)}
                       >
                         <Printer size={14} />
-                        Print
+                        <span>Print receipt</span>
                       </button>
                     </td>
                   </tr>

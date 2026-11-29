@@ -7,7 +7,7 @@ const laboratoryId = "00000000-0000-0000-0000-000000000001";
 
 function mockDashboardPrisma({ amount = 0, revenue = 0 } = {}) {
   const originals = {
-    resultCount: prisma.result.count,
+    itemCount: prisma.orderedTestItem.count,
     patientCount: prisma.patient.count,
     orderCount: prisma.testOrder.count,
     reportCount: prisma.report.count,
@@ -17,8 +17,8 @@ function mockDashboardPrisma({ amount = 0, revenue = 0 } = {}) {
     queryRaw: prisma.$queryRaw,
   };
   const calls = {};
-  prisma.result.count = async (args) => {
-    calls.result = args;
+  prisma.orderedTestItem.count = async (args) => {
+    calls.item = args;
     return 0;
   };
   prisma.patient.count = async () => 0;
@@ -32,7 +32,7 @@ function mockDashboardPrisma({ amount = 0, revenue = 0 } = {}) {
   prisma.testOrder.findMany = async () => [];
   prisma.$queryRaw = async () => [{ amount }];
   return { calls, restore: () => {
-    prisma.result.count = originals.resultCount;
+    prisma.orderedTestItem.count = originals.itemCount;
     prisma.patient.count = originals.patientCount;
     prisma.testOrder.count = originals.orderCount;
     prisma.report.count = originals.reportCount;
@@ -67,7 +67,7 @@ test("LAB_ADMIN dashboard statistics are scoped to the authenticated laboratory"
     });
     assert.equal(result.unpaidOrdersAmount, 1250);
     assert.equal(result.totalRevenueCollected, 8600);
-    assert.deepEqual(mock.calls.result.where.orderedTestItem.order, { laboratoryId });
+    assert.equal(mock.calls.item.where.order.laboratoryId, laboratoryId);
     assert.deepEqual(mock.calls.payment.where, { status: "PAID", laboratoryId });
   } finally {
     mock.restore();
