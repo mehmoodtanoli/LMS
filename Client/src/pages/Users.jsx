@@ -2,7 +2,13 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { adminUsersApi, laboratoriesApi } from "../api/resources";
 import { apiError } from "../api/client";
-import { Empty, ErrorMessage, Loading, date, roleLabel } from "../components/Common";
+import {
+  Empty,
+  ErrorMessage,
+  Loading,
+  date,
+  roleLabel,
+} from "../components/Common";
 import { useAuth } from "../auth/AuthContext";
 import {
   Users as UsersIcon,
@@ -44,7 +50,7 @@ export default function Users() {
   };
 
   const filtered = users.filter((u) =>
-    u.email.toLowerCase().includes(search.toLowerCase())
+    u.email.toLowerCase().includes(search.toLowerCase()),
   );
 
   return (
@@ -99,9 +105,14 @@ export default function Users() {
                   <tr key={u.id}>
                     <td className="cell-patient">
                       <div className="patient-avatar-box">
-                        <span className="patient-avatar-circle">{initials}</span>
+                        <span className="patient-avatar-circle">
+                          {initials}
+                        </span>
                         <div className="patient-info">
-                          <Link to={`/admin/users/${u.id}`} className="patient-name">
+                          <Link
+                            to={`/admin/users/${u.id}`}
+                            className="patient-name"
+                          >
                             {u.email}
                           </Link>
                         </div>
@@ -129,13 +140,26 @@ export default function Users() {
                     </td>
 
                     <td style={{ textAlign: "right" }}>
-                      <div style={{ display: "inline-flex", gap: "10px", alignItems: "center" }}>
-                        <Link to={`/admin/users/${u.id}/edit`} className="action-text-btn">
+                      <div
+                        style={{
+                          display: "inline-flex",
+                          gap: "10px",
+                          alignItems: "center",
+                        }}
+                      >
+                        <Link
+                          to={`/admin/users/${u.id}/edit`}
+                          className="action-text-btn"
+                        >
                           Edit
                         </Link>
                         <button
                           type="button"
-                          className={u.isActive ? "action-text-btn-danger" : "action-text-btn"}
+                          className={
+                            u.isActive
+                              ? "action-text-btn-danger"
+                              : "action-text-btn"
+                          }
                           onClick={() => toggle(u)}
                         >
                           {u.isActive ? "Deactivate" : "Activate"}
@@ -198,7 +222,7 @@ export function UserForm() {
             email: r.data.user.email,
             role: r.data.user.role,
             laboratoryId: r.data.user.laboratoryId || "",
-          })
+          }),
         )
         .catch((e) => setError(apiError(e)))
         .finally(() => setBusy(false));
@@ -249,9 +273,12 @@ export function UserForm() {
 
       <header className="page-header-simple">
         <div>
-          <h1 className="page-title">{id ? "Edit User" : "New User Registration"}</h1>
+          <h1 className="page-title">
+            {id ? "Edit User" : "New User Registration"}
+          </h1>
           <p className="page-subtitle">
-            Configure authentication credentials, role assignments, and laboratory affiliations
+            Configure authentication credentials, role assignments, and
+            laboratory affiliations
           </p>
         </div>
       </header>
@@ -303,6 +330,8 @@ export function UserForm() {
                     <>
                       <option value="LAB_ADMIN">Lab Administrator</option>
                       <option value="LAB_TECH">Lab Technician</option>
+                      <option value="SUPPORT_STAFF">Support Staff</option>{" "}
+                      {/* NEW */}
                       <option value="SUPERADMIN">Super Administrator</option>
                     </>
                   ) : (
@@ -354,7 +383,9 @@ export function UserForm() {
               disabled={busy}
             >
               <Save size={16} />
-              <span>{busy ? "Saving…" : id ? "Update User" : "Create User"}</span>
+              <span>
+                {busy ? "Saving…" : id ? "Update User" : "Create User"}
+              </span>
             </button>
           </div>
         </form>

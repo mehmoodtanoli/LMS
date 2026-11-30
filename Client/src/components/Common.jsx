@@ -50,4 +50,9 @@ export const date = (value) =>
     : "—";
 
 export const roleLabel = (role) =>
-  ({ SUPERADMIN: "Super admin", LAB_ADMIN: "Lab admin", LAB_TECH: "Lab technician" })[role] || "Staff";
+  ({
+    SUPERADMIN: "Super admin",
+    SUPPORT_STAFF: "Support staff",
+    LAB_ADMIN: "Lab admin",
+    LAB_TECH: "Lab technician",
+  })[role] || "Staff";

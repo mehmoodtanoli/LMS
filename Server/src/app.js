@@ -19,6 +19,7 @@ import dashboardRouter from "./routes/dashboard.route.js";
 import supportRouter from "./routes/support.route.js";
 import prisma from "./config/prisma.js";
 import exportRouter from "./routes/export.route.js";
+import supportDeskRouter from "./routes/support-desk.route.js";
 const app = express();
 
 // Trust proxy for proper IP resolution behind reverse proxy / load balancer (Fixes #8)
@@ -30,7 +31,10 @@ app.use((req, res, next) => {
   res.setHeader("X-Frame-Options", "DENY");
   res.setHeader("X-XSS-Protection", "1; mode=block");
   if (process.env.NODE_ENV === "production") {
-    res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+    res.setHeader(
+      "Strict-Transport-Security",
+      "max-age=31536000; includeSubDomains",
+    );
   }
   next();
 });
@@ -58,7 +62,9 @@ app.get("/api/health", (req, res) => {
 app.get("/api/ready", async (req, res, next) => {
   try {
     await prisma.$queryRaw`SELECT 1`;
-    res.status(200).json(new ApiResponse(200, "LMS API is ready.", { status: "ready" }));
+    res
+      .status(200)
+      .json(new ApiResponse(200, "LMS API is ready.", { status: "ready" }));
   } catch (error) {
     next(error);
   }
@@ -76,8 +82,10 @@ app.use("/api/laboratory-settings", laboratorySettingsRouter);
 app.use("/api/admin/users", userRouter);
 app.use("/api/admin/dashboard", dashboardRouter);
 app.use("/api/support", supportRouter);
+app.use("/api/support/desk", supportDeskRouter);
 app.use("/api/exports", exportRouter);
 app.use(notFoundMiddleware);
 app.use(errorHandlerMiddleware);
+app.use("/api/admin/support", supportDeskRouter);
 
 export default app;
