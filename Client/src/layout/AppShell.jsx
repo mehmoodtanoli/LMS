@@ -129,6 +129,7 @@ export default function AppShell() {
         <nav className="sidebar-nav" aria-label="Main navigation">
           {links
             .filter(([to]) => {
+              if (user?.role === "SUPPORT_STAFF") return false;
               if (user?.role === "LAB_TECH") {
                 return to === "/" || to === "/results" || to === "/orders";
               }
@@ -195,7 +196,11 @@ export default function AppShell() {
             onClick={closeMobileNav}
           >
             <LifeBuoy size={18} className="nav-icon" />
-            <span>Support</span>
+            <span>
+              {user?.role === "SUPERADMIN" || user?.role === "SUPPORT_STAFF"
+                ? "Support Desk"
+                : "Support"}
+            </span>
           </NavLink>
         </nav>
 

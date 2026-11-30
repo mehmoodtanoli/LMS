@@ -19,9 +19,14 @@ const TICKET_CATEGORIES = [
   "OTHER",
 ];
 const SUPPORT_TEAM_LABEL = "LMS Support Team";
-const MIN_REPLY_LENGTH = 2;
+const MIN_REPLY_LENGTH = 1;
 const MAX_REPLY_LENGTH = 2000;
 const MAX_SEARCH_LENGTH = 100;
+const STAFF_ROLES = ["SUPERADMIN", "SUPPORT_STAFF"];
+
+function getUserDisplayName(user) {
+  return user.email;
+}
 
 const deskListSelect = {
   id: true,
@@ -51,7 +56,6 @@ const deskDetailSelect = {
   },
 };
 
-// Lab selects never include the replying user, so staff identity cannot leak.
 const labListSelect = {
   id: true,
   referenceCode: true,
@@ -70,7 +74,12 @@ const labDetailSelect = {
   contactInfo: true,
   replies: {
     orderBy: { createdAt: "asc" },
-    select: { id: true, message: true, createdAt: true },
+    select: {
+      id: true,
+      message: true,
+      createdAt: true,
+      user: { select: { email: true, role: true } },
+    },
   },
 };
 
@@ -128,9 +137,20 @@ function toDeskTicket(ticket) {
       id: reply.id,
       message: reply.message,
       createdAt: reply.createdAt,
-      author: reply.user,
+      author: {
+        displayName: getUserDisplayName(reply.user),
+        email: reply.user.email,
+        role: reply.user.role,
+      },
+      isStaff: STAFF_ROLES.includes(reply.user.role),
     }));
   }
+
+  result.submitter = {
+    displayName: getUserDisplayName(user),
+    email: user.email,
+    role: user.role,
+  };
 
   return result;
 }
@@ -148,7 +168,10 @@ function toLabTicket(ticket) {
       id: reply.id,
       message: reply.message,
       createdAt: reply.createdAt,
-      author: SUPPORT_TEAM_LABEL,
+      author: STAFF_ROLES.includes(reply.user.role)
+        ? { displayName: SUPPORT_TEAM_LABEL }
+        : { displayName: getUserDisplayName(reply.user) },
+      isStaff: STAFF_ROLES.includes(reply.user.role),
     }));
   }
 
@@ -158,8 +181,21 @@ function toLabTicket(ticket) {
 function buildDeskWhere(query) {
   const where = {};
 
-  const status = parseEnumFilter(query?.status, TICKET_STATUSES, "status");
-  if (status) where.status = status;
+  const rawStatus = normalizeString(query?.status);
+  if (rawStatus) {
+    const statuses = rawStatus
+      .split(",")
+      .map((status) => status.trim().toUpperCase());
+    if (statuses.some((status) => !TICKET_STATUSES.includes(status))) {
+      throw new ApiError(
+        400,
+        `status must contain only ${TICKET_STATUSES.join(", ")}.`,
+        { field: "status", validValues: TICKET_STATUSES },
+      );
+    }
+    where.status =
+      statuses.length === 1 ? statuses[0] : { in: [...new Set(statuses)] };
+  }
 
   const category = parseEnumFilter(
     query?.category,
@@ -174,8 +210,14 @@ function buildDeskWhere(query) {
     where.laboratoryId = laboratoryId;
   }
 
+  const q = normalizeString(query?.q).slice(0, MAX_SEARCH_LENGTH);
   const search = normalizeString(query?.search).slice(0, MAX_SEARCH_LENGTH);
-  if (search) {
+  if (q) {
+    where.OR = [
+      { referenceCode: { contains: q, mode: "insensitive" } },
+      { subject: { contains: q, mode: "insensitive" } },
+    ];
+  } else if (search) {
     where.OR = [
       { referenceCode: { contains: search, mode: "insensitive" } },
       { subject: { contains: search, mode: "insensitive" } },
@@ -227,7 +269,7 @@ function cleanReplyMessage(message) {
 export async function listDeskTickets({ actor, query }) {
   assertDeskAccess(actor);
 
-  const { page, limit, skip } = parsePagination(query);
+  const { page, limit, skip } = parsePagination(query, 1, 20, 50);
   const where = buildDeskWhere(query);
 
   const [tickets, total] = await prisma.$transaction([
@@ -263,14 +305,20 @@ export async function getDeskTicket({ actor, ticketId }) {
   return toDeskTicket(ticket);
 }
 
-export async function replyToTicket({ actor, ticketId, message }) {
-  assertDeskAccess(actor);
+async function createTicketReply({ actor, ticketId, message, audience }) {
+  if (audience === "desk") {
+    assertDeskAccess(actor);
+  } else {
+    assertLabAccess(actor);
+  }
   assertUuid(ticketId, "id");
   const cleanedMessage = cleanReplyMessage(message);
 
   return prisma.$transaction(async (tx) => {
-    const ticket = await tx.supportTicket.findUnique({
-      where: { id: ticketId },
+    const ticket = await tx.supportTicket.findFirst({
+      where: audience === "lab"
+        ? { id: ticketId, laboratoryId: actor.laboratoryId }
+        : { id: ticketId },
       select: {
         id: true,
         referenceCode: true,
@@ -283,25 +331,24 @@ export async function replyToTicket({ actor, ticketId, message }) {
       throw new ApiError(404, "Support ticket not found.");
     }
 
-    if (ticket.status === "CLOSED") {
-      throw new ApiError(
-        409,
-        "This ticket is closed. Change its status before replying.",
-      );
-    }
-
     const reply = await tx.supportTicketReply.create({
       data: { ticketId: ticket.id, userId: actor.id, message: cleanedMessage },
       select: {
         id: true,
         message: true,
         createdAt: true,
-        user: { select: { id: true, email: true, role: true } },
+        user: { select: { email: true, role: true } },
       },
     });
 
-    // The first staff reply picks the ticket up; any update also refreshes updatedAt.
-    const nextStatus = ticket.status === "OPEN" ? "IN_PROGRESS" : ticket.status;
+    const nextStatus =
+      audience === "desk"
+        ? ticket.status === "OPEN"
+          ? "IN_PROGRESS"
+          : ticket.status
+        : ["RESOLVED", "CLOSED"].includes(ticket.status)
+          ? "OPEN"
+          : ticket.status;
     await tx.supportTicket.update({
       where: { id: ticket.id },
       data: { status: nextStatus },
@@ -321,16 +368,47 @@ export async function replyToTicket({ actor, ticketId, message }) {
       db: tx,
     });
 
+    if (nextStatus !== ticket.status) {
+      await recordAuditLog({
+        laboratoryId: ticket.laboratoryId,
+        userId: actor.id,
+        action: "SUPPORT_TICKET_STATUS_CHANGED",
+        entity: "SupportTicket",
+        entityId: ticket.referenceCode,
+        details: { from: ticket.status, to: nextStatus },
+        db: tx,
+      });
+    }
+
+    const isStaff = STAFF_ROLES.includes(reply.user.role);
     return {
       reply: {
         id: reply.id,
         message: reply.message,
         createdAt: reply.createdAt,
-        author: reply.user,
+        author:
+          audience === "lab"
+            ? isStaff
+              ? { displayName: SUPPORT_TEAM_LABEL }
+              : { displayName: getUserDisplayName(reply.user) }
+            : {
+                displayName: getUserDisplayName(reply.user),
+                email: reply.user.email,
+                role: reply.user.role,
+              },
+        isStaff,
       },
       ticketStatus: nextStatus,
     };
   });
+}
+
+export async function replyToTicket({ actor, ticketId, message }) {
+  return createTicketReply({ actor, ticketId, message, audience: "desk" });
+}
+
+export async function replyToLabTicket({ actor, ticketId, message }) {
+  return createTicketReply({ actor, ticketId, message, audience: "lab" });
 }
 
 export async function setTicketStatus({ actor, ticketId, status }) {
@@ -430,6 +508,7 @@ export const supportDeskService = {
   listDeskTickets,
   getDeskTicket,
   replyToTicket,
+  replyToLabTicket,
   setTicketStatus,
   listLabTickets,
   getLabTicket,

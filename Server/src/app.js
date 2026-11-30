@@ -82,6 +82,7 @@ app.use("/api/laboratory-settings", laboratorySettingsRouter);
 app.use("/api/admin/users", userRouter);
 app.use("/api/admin/dashboard", dashboardRouter);
 app.use("/api/support", supportRouter);
+app.use("/api/support/desk", supportDeskRouter);
 app.use("/api/exports", exportRouter);
 app.use(notFoundMiddleware);
 app.use(errorHandlerMiddleware);

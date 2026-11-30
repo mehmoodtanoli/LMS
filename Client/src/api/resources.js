@@ -70,6 +70,27 @@ export const adminDashboardApi = { summary: () => client.get("/admin/dashboard")
 export const supportApi = {
   getConfig: () => client.get("/support/config"),
   submitTicket: (data) => client.post("/support", data),
+  listTickets: (params) => client.get("/support/tickets", { params }),
+  getTicket: (id) => client.get(`/support/tickets/${id}`),
+  deskListTickets: (params) => client.get("/support/desk/tickets", { params }),
+  deskGetTicket: (id) => client.get(`/support/desk/tickets/${id}`),
+  deskReply: (id, message) =>
+    client.post(`/support/desk/tickets/${id}/replies`, { message }),
+  deskSetStatus: (id, status) =>
+    client.patch(`/support/desk/tickets/${id}/status`, { status }),
+  replyToMyTicket: (id, message) =>
+    client.post(`/support/tickets/${id}/replies`, { message }),
+};
+
+export const supportDeskApi = {
+  listTickets: (params) => client.get("/support/desk/tickets", { params }),
+  getTicket: (id) => client.get(`/support/desk/tickets/${id}`),
+  reply: (id, message) =>
+    client.post(`/support/desk/tickets/${id}/replies`, { message }),
+  setStatus: (id, status) =>
+    client.patch(`/support/desk/tickets/${id}/status`, { status }),
+  registerLaboratory: (data) =>
+    client.post("/support/desk/laboratories", data),
 };
 export const exportsApi = {
   datasets: () => client.get("/exports/datasets"),

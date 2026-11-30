@@ -6,6 +6,7 @@ import { getConfig, create } from "../controllers/support.controller.js";
 import {
   listMyTickets,
   getMyTicket,
+  replyToMyTicket,
 } from "../controllers/support-desk.controller.js";
 
 const router = Router();
@@ -23,6 +24,12 @@ router.get(
   "/tickets/:id",
   requireRole("LAB_ADMIN", "LAB_TECH"),
   asyncHandler(getMyTicket),
+);
+router.post(
+  "/tickets/:id/replies",
+  requireRole("LAB_ADMIN", "LAB_TECH"),
+  supportRateLimiter,
+  asyncHandler(replyToMyTicket),
 );
 
 export default router;

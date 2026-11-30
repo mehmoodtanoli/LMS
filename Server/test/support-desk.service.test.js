@@ -5,6 +5,7 @@ import {
   listDeskTickets,
   getDeskTicket,
   replyToTicket,
+  replyToLabTicket,
   setTicketStatus,
   listLabTickets,
   getLabTicket,
@@ -48,7 +49,7 @@ function statusOf(error) {
 function makeReplyTx({ status = "OPEN", audits, updates }) {
   return {
     supportTicket: {
-      findUnique: async () => ({
+      findFirst: async () => ({
         id: TICKET_ID,
         referenceCode: "SUP-20261129-ABCD",
         status,
@@ -64,7 +65,7 @@ function makeReplyTx({ status = "OPEN", audits, updates }) {
         id: "r1",
         message: data.message,
         createdAt: new Date(),
-        user: { id: STAFF.id, email: STAFF.email, role: STAFF.role },
+        user: { email: STAFF.email, role: STAFF.role },
       }),
     },
     auditLog: {
@@ -132,8 +133,21 @@ test("Lab view: scoped by laboratory and replies are masked as LMS Support Team"
       createdAt: new Date(),
       updatedAt: new Date(),
       user: { email: "labtech@apex.test" },
-      _count: { replies: 1 },
-      replies: [{ id: "r1", message: "We fixed it.", createdAt: new Date() }],
+      _count: { replies: 2 },
+      replies: [
+        {
+          id: "r1",
+          message: "We fixed it.",
+          createdAt: new Date(),
+          user: { email: STAFF.email, role: STAFF.role },
+        },
+        {
+          id: "r2",
+          message: "We checked locally.",
+          createdAt: new Date(),
+          user: { email: LAB_ADMIN.email, role: LAB_ADMIN.role },
+        },
+      ],
     };
   });
 
@@ -145,9 +159,19 @@ test("Lab view: scoped by laboratory and replies are masked as LMS Support Team"
 
     assert.equal(captured.where.id, TICKET_ID);
     assert.equal(captured.where.laboratoryId, LAB_ID);
-    assert.equal(captured.select.replies.select.user, undefined);
-    assert.equal(ticket.replies[0].author, "LMS Support Team");
-    assert.equal(ticket.replyCount, 1);
+    assert.deepEqual(captured.select.replies.select.user.select, {
+      email: true,
+      role: true,
+    });
+    assert.deepEqual(ticket.replies[0].author, {
+      displayName: "LMS Support Team",
+    });
+    assert.equal(ticket.replies[0].isStaff, true);
+    assert.deepEqual(ticket.replies[1].author, {
+      displayName: LAB_ADMIN.email,
+    });
+    assert.equal(ticket.replies[1].isStaff, false);
+    assert.equal(ticket.replyCount, 2);
     assert.ok(!JSON.stringify(ticket).includes("staff@lms.test"));
   } finally {
     restore();
@@ -203,15 +227,26 @@ test("Desk list: validates filters, paginates and builds the search clause", asy
   try {
     const result = await listDeskTickets({
       actor: SUPERADMIN,
-      query: { status: "open", search: "apex", page: "2", limit: "20" },
+      query: {
+        status: "open,resolved",
+        q: "analyzer",
+        page: "2",
+        limit: "60",
+      },
     });
 
-    assert.equal(findArgs.where.status, "OPEN");
-    assert.equal(findArgs.skip, 20);
-    assert.equal(findArgs.take, 20);
-    assert.equal(findArgs.where.OR.length, 4);
+    assert.deepEqual(findArgs.where.status, { in: ["OPEN", "RESOLVED"] });
+    assert.equal(findArgs.skip, 50);
+    assert.equal(findArgs.take, 50);
+    assert.deepEqual(findArgs.orderBy, { createdAt: "desc" });
+    assert.deepEqual(findArgs.where.OR, [
+      { referenceCode: { contains: "analyzer", mode: "insensitive" } },
+      { subject: { contains: "analyzer", mode: "insensitive" } },
+    ]);
     assert.equal(result.meta.total, 41);
-    assert.equal(result.meta.totalPages, 3);
+    assert.equal(result.meta.totalPages, 1);
+    assert.equal(result.tickets[0].submitter.displayName, LAB_ADMIN.email);
+    assert.equal(result.tickets[0].submitter.email, LAB_ADMIN.email);
     assert.equal(result.tickets[0].submittedBy.email, LAB_ADMIN.email);
     assert.equal(result.tickets[0].replyCount, 0);
   } finally {
@@ -236,9 +271,13 @@ test("Reply: first staff reply moves OPEN to IN_PROGRESS and writes an audit ent
 
     assert.equal(result.ticketStatus, "IN_PROGRESS");
     assert.equal(result.reply.message, "We are looking into it.");
+    assert.equal(result.reply.author.displayName, STAFF.email);
     assert.equal(result.reply.author.email, STAFF.email);
     assert.equal(updates[0].data.status, "IN_PROGRESS");
-    assert.equal(audits[0].action, "SUPPORT_TICKET_REPLIED");
+    assert.deepEqual(
+      audits.map(({ action }) => action),
+      ["SUPPORT_TICKET_REPLIED", "SUPPORT_TICKET_STATUS_CHANGED"],
+    );
     assert.equal(audits[0].entityId, "SUP-20261129-ABCD");
     assert.equal(audits[0].actorUserId, STAFF.id);
   } finally {
@@ -246,7 +285,7 @@ test("Reply: first staff reply moves OPEN to IN_PROGRESS and writes an audit ent
   }
 });
 
-test("Reply: keeps RESOLVED status, rejects CLOSED tickets and bad messages", async () => {
+test("Reply: preserves RESOLVED and CLOSED status and validates message bounds", async () => {
   const audits = [];
   const updates = [];
 
@@ -266,15 +305,13 @@ test("Reply: keeps RESOLVED status, rejects CLOSED tickets and bad messages", as
   tx = makeReplyTx({ status: "CLOSED", audits, updates });
   restore = patch(prisma, "$transaction", async (fn) => fn(tx));
   try {
-    await assert.rejects(
-      () =>
-        replyToTicket({
-          actor: STAFF,
-          ticketId: TICKET_ID,
-          message: "Hello there",
-        }),
-      (error) => statusOf(error) === 409,
-    );
+    const result = await replyToTicket({
+      actor: STAFF,
+      ticketId: TICKET_ID,
+      message: "x",
+    });
+    assert.equal(result.ticketStatus, "CLOSED");
+    assert.equal(result.reply.message, "x");
   } finally {
     restore();
   }
@@ -301,6 +338,66 @@ test("Reply: keeps RESOLVED status, rejects CLOSED tickets and bad messages", as
       }),
     (error) => statusOf(error) === 400,
   );
+});
+
+test("Lab reply: scopes by laboratory, reopens closed tickets and audits reply and status", async () => {
+  const audits = [];
+  const updates = [];
+  const tx = {
+    supportTicket: {
+      findFirst: async (args) => {
+        assert.deepEqual(args.where, {
+          id: TICKET_ID,
+          laboratoryId: LAB_ID,
+        });
+        return {
+          id: TICKET_ID,
+          referenceCode: "SUP-20261129-ABCD",
+          status: "CLOSED",
+          laboratoryId: LAB_ID,
+        };
+      },
+      update: async (args) => {
+        updates.push(args);
+        return {};
+      },
+    },
+    supportTicketReply: {
+      create: async ({ data }) => ({
+        id: "r1",
+        message: data.message,
+        createdAt: new Date(),
+        user: { email: LAB_ADMIN.email, role: LAB_ADMIN.role },
+      }),
+    },
+    auditLog: {
+      create: async ({ data }) => {
+        audits.push(data);
+        return data;
+      },
+    },
+  };
+  const restore = patch(prisma, "$transaction", async (fn) => fn(tx));
+
+  try {
+    const result = await replyToLabTicket({
+      actor: LAB_ADMIN,
+      ticketId: TICKET_ID,
+      message: "  Please reopen.\u0000 ",
+    });
+
+    assert.equal(result.reply.message, "Please reopen.");
+    assert.equal(result.reply.author.displayName, LAB_ADMIN.email);
+    assert.equal(result.reply.isStaff, false);
+    assert.equal(result.ticketStatus, "OPEN");
+    assert.equal(updates[0].data.status, "OPEN");
+    assert.deepEqual(
+      audits.map(({ action }) => action),
+      ["SUPPORT_TICKET_REPLIED", "SUPPORT_TICKET_STATUS_CHANGED"],
+    );
+  } finally {
+    restore();
+  }
 });
 
 test("Status: changes status with an audit entry and rejects no-op or invalid values", async () => {

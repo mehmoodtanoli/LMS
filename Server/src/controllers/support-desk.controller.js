@@ -6,6 +6,7 @@ import {
   setTicketStatus,
   listLabTickets,
   getLabTicket,
+  replyToLabTicket,
 } from "../services/support-desk.service.js";
 import { registerLaboratoryWithAdmin } from "../services/lab-onboarding.service.js";
 
@@ -108,6 +109,18 @@ const getMyTicket = async (req, res) => {
   return res.status(200).json(response);
 };
 
+const replyToMyTicket = async (req, res) => {
+  const result = await replyToLabTicket({
+    actor: req.user,
+    ticketId: req.params.id,
+    message: req.body?.message,
+  });
+
+  const response = new ApiResponse(201, "Reply sent successfully.", result);
+
+  return res.status(201).json(response);
+};
+
 export {
   listTickets,
   getTicket,
@@ -116,4 +129,5 @@ export {
   registerLaboratory,
   listMyTickets,
   getMyTicket,
+  replyToMyTicket,
 };
