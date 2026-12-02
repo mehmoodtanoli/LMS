@@ -13,7 +13,9 @@ import {
   AlertCircle,
   Phone,
   RotateCcw,
+  Inbox, // NEW
 } from "lucide-react";
+import { Link } from "react-router-dom";
 
 const CATEGORIES = [
   { value: "TECHNICAL_ISSUE", label: "Technical Issue / System Bug" },
@@ -98,7 +100,9 @@ export default function Support() {
     }
 
     if (!form.description.trim() || form.description.trim().length < 10) {
-      setError("Please provide a detailed description (at least 10 characters).");
+      setError(
+        "Please provide a detailed description (at least 10 characters).",
+      );
       return;
     }
 
@@ -134,17 +138,29 @@ export default function Support() {
         <div>
           <h1 className="page-title">Support & Help Desk</h1>
           <p className="page-subtitle">
-            Need technical assistance or wish to report an issue? Connect directly with our team.
+            Need technical assistance or wish to report an issue? Connect
+            directly with our team.
           </p>
         </div>
-        <LifeBuoy size={28} color="#1d4ed8" aria-hidden="true" />
+        {/* NEW: My tickets link next to the icon */}
+        <div style={{ display: "flex", alignItems: "center", gap: "14px" }}>
+          {(user?.role === "LAB_ADMIN" || user?.role === "LAB_TECH") && (
+            <Link className="btn-cancel" to="/support/tickets">
+              <Inbox size={16} />
+              <span>My tickets</span>
+            </Link>
+          )}
+          <LifeBuoy size={28} color="#1d4ed8" aria-hidden="true" />
+        </div>
       </header>
 
       {/* Auto-detected user context banner */}
       <div className="support-context-banner">
         <ShieldCheck size={20} />
         <div>
-          Submitting as: <strong>{userEmail}</strong> &bull; Role: <strong>{userRole}</strong> &bull; Laboratory: <strong>{labName}</strong>
+          Submitting as: <strong>{userEmail}</strong> &bull; Role:{" "}
+          <strong>{userRole}</strong> &bull; Laboratory:{" "}
+          <strong>{labName}</strong>
         </div>
       </div>
 
@@ -153,30 +169,61 @@ export default function Support() {
       {/* Two-Column Responsive Split */}
       <div className="support-grid">
         {/* Left Column: WhatsApp Direct Assistance */}
-        <section className="support-channel-card" aria-labelledby="whatsapp-channel-title">
+        <section
+          className="support-channel-card"
+          aria-labelledby="whatsapp-channel-title"
+        >
           <div className="settings-section-heading">
             <MessageCircle size={20} />
             <div>
               <h2 id="whatsapp-channel-title">WhatsApp Support</h2>
-              <p>For urgent operational issues or rapid turnaround during laboratory hours.</p>
+              <p>
+                For urgent operational issues or rapid turnaround during
+                laboratory hours.
+              </p>
             </div>
           </div>
 
           <div className="whatsapp-box">
-            <div style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "0.88rem", color: "#166534" }}>
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: "8px",
+                fontSize: "0.88rem",
+                color: "#166534",
+              }}
+            >
               <Clock size={16} />
               <span>{config.operatingHours}</span>
             </div>
 
             {config.whatsappNumber ? (
-              <div style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "0.92rem", fontWeight: 600, color: "#14532d" }}>
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "8px",
+                  fontSize: "0.92rem",
+                  fontWeight: 600,
+                  color: "#14532d",
+                }}
+              >
                 <Phone size={16} />
                 <span>+{config.whatsappNumber}</span>
               </div>
             ) : null}
 
-            <p style={{ fontSize: "0.84rem", color: "#374151", margin: "4px 0 8px 0", lineHeight: 1.5 }}>
-              Opens a direct WhatsApp chat prefilled with your laboratory context. No patient data is shared.
+            <p
+              style={{
+                fontSize: "0.84rem",
+                color: "#374151",
+                margin: "4px 0 8px 0",
+                lineHeight: 1.5,
+              }}
+            >
+              Opens a direct WhatsApp chat prefilled with your laboratory
+              context. No patient data is shared.
             </p>
 
             {whatsAppLink ? (
@@ -190,35 +237,73 @@ export default function Support() {
                 <span>Open WhatsApp Chat</span>
               </a>
             ) : (
-              <div style={{ fontSize: "0.82rem", color: "#6b7280", fontStyle: "italic" }}>
-                Official WhatsApp support number is being provisioned. Please submit a request form on the right.
+              <div
+                style={{
+                  fontSize: "0.82rem",
+                  color: "#6b7280",
+                  fontStyle: "italic",
+                }}
+              >
+                Official WhatsApp support number is being provisioned. Please
+                submit a request form on the right.
               </div>
             )}
           </div>
         </section>
 
         {/* Right Column: Support Request Form */}
-        <section className="support-channel-card" aria-labelledby="form-channel-title">
+        <section
+          className="support-channel-card"
+          aria-labelledby="form-channel-title"
+        >
           <div className="settings-section-heading">
             <Send size={20} />
             <div>
               <h2 id="form-channel-title">Submit a Support Request</h2>
-              <p>Log a technical ticket with our engineering team. Tickets receive tracked follow-up.</p>
+              <p>
+                Log a technical ticket with our engineering team. Tickets
+                receive tracked follow-up.
+              </p>
             </div>
           </div>
 
           {submittedTicket ? (
-            <div className="support-ticket-success-card" style={{ marginTop: "20px" }}>
+            <div
+              className="support-ticket-success-card"
+              style={{ marginTop: "20px" }}
+            >
               <CheckCircle2 size={44} color="#16a34a" />
-              <h3 style={{ margin: 0, color: "#14532d", fontSize: "1.15rem", fontWeight: 700 }}>
+              <h3
+                style={{
+                  margin: 0,
+                  color: "#14532d",
+                  fontSize: "1.15rem",
+                  fontWeight: 700,
+                }}
+              >
                 Request Submitted Successfully
               </h3>
-              <p style={{ margin: 0, fontSize: "0.88rem", color: "#166534", maxWidth: "420px", lineHeight: 1.5 }}>
-                Your request has been logged. Please keep your reference code handy for inquiries.
+              <p
+                style={{
+                  margin: 0,
+                  fontSize: "0.88rem",
+                  color: "#166534",
+                  maxWidth: "420px",
+                  lineHeight: 1.5,
+                }}
+              >
+                Your request has been logged. Please keep your reference code
+                handy for inquiries.
               </p>
               <div className="support-ref-code">
                 {submittedTicket.referenceCode}
               </div>
+              {/* NEW: link to the lab's own tickets */}
+              {(user?.role === "LAB_ADMIN" || user?.role === "LAB_TECH") && (
+                <Link className="action-text-btn" to="/support/tickets">
+                  View my tickets
+                </Link>
+              )}
               <button
                 type="button"
                 className="btn-primary-action"
@@ -231,9 +316,18 @@ export default function Support() {
             </div>
           ) : (
             <form onSubmit={handleSubmit} style={{ marginTop: "18px" }}>
-              <div className="settings-form-grid" style={{ gridTemplateColumns: "1fr", gap: "16px", marginTop: 0 }}>
+              <div
+                className="settings-form-grid"
+                style={{
+                  gridTemplateColumns: "1fr",
+                  gap: "16px",
+                  marginTop: 0,
+                }}
+              >
                 <label className="form-group-clean">
-                  <span>Category <span className="required-star">*</span></span>
+                  <span>
+                    Category <span className="required-star">*</span>
+                  </span>
                   <select
                     value={form.category}
                     onChange={updateField("category")}
@@ -248,7 +342,9 @@ export default function Support() {
                 </label>
 
                 <label className="form-group-clean">
-                  <span>Subject <span className="required-star">*</span></span>
+                  <span>
+                    Subject <span className="required-star">*</span>
+                  </span>
                   <input
                     type="text"
                     value={form.subject}
@@ -258,13 +354,22 @@ export default function Support() {
                     maxLength={150}
                     required
                   />
-                  <span style={{ fontSize: "0.75rem", color: "#6b7280", marginTop: "2px" }}>
+                  <span
+                    style={{
+                      fontSize: "0.75rem",
+                      color: "#6b7280",
+                      marginTop: "2px",
+                    }}
+                  >
                     {form.subject.length}/150 characters
                   </span>
                 </label>
 
                 <label className="form-group-clean">
-                  <span>Detailed Description <span className="required-star">*</span></span>
+                  <span>
+                    Detailed Description{" "}
+                    <span className="required-star">*</span>
+                  </span>
                   <textarea
                     rows={5}
                     value={form.description}
@@ -274,7 +379,13 @@ export default function Support() {
                     maxLength={2000}
                     required
                   />
-                  <span style={{ fontSize: "0.75rem", color: "#6b7280", marginTop: "2px" }}>
+                  <span
+                    style={{
+                      fontSize: "0.75rem",
+                      color: "#6b7280",
+                      marginTop: "2px",
+                    }}
+                  >
                     {form.description.length}/2000 characters
                   </span>
                 </label>
@@ -292,9 +403,13 @@ export default function Support() {
               </div>
 
               <div className="support-privacy-notice">
-                <AlertCircle size={18} style={{ flexShrink: 0, marginTop: "1px" }} />
+                <AlertCircle
+                  size={18}
+                  style={{ flexShrink: 0, marginTop: "1px" }}
+                />
                 <span>
-                  <strong>Privacy Notice:</strong> Do not include patient CNIC numbers, patient names, medical test results, or passwords.
+                  <strong>Privacy Notice:</strong> Do not include patient CNIC
+                  numbers, patient names, medical test results, or passwords.
                 </span>
               </div>
 
@@ -305,7 +420,9 @@ export default function Support() {
                   disabled={submitting}
                 >
                   <Send size={16} />
-                  <span>{submitting ? "Submitting Request…" : "Submit Request"}</span>
+                  <span>
+                    {submitting ? "Submitting Request…" : "Submit Request"}
+                  </span>
                 </button>
               </div>
             </form>

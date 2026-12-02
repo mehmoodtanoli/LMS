@@ -1,6 +1,7 @@
 import { Routes, Route, Navigate } from "react-router-dom";
 
 import ProtectedRoute, { RequireRole } from "./components/ProtectedRoute";
+import { useAuth } from "./auth/AuthContext";
 
 import AppShell from "./layout/AppShell";
 
@@ -28,6 +29,31 @@ import Tests, { TestForm, TestDetail } from "./pages/Tests";
 import Users, { UserForm, UserDetail } from "./pages/Users";
 import LaboratorySettings from "./pages/LaboratorySettings";
 import Support from "./pages/Support";
+import SupportTickets, { SupportTicketView } from "./pages/SupportTickets";
+import SupportInbox from "./pages/SupportInbox";
+import SupportDeskTicketPage from "./pages/SupportDeskTicket";
+import SupportTeam from "./pages/SupportTeam";
+import RegisterLaboratory from "./pages/RegisterLaboratory";
+import ChangePassword from "./pages/ChangePassword";
+
+// Support staff have no laboratory dashboard; their home is the support desk.
+function Home() {
+  const { user } = useAuth();
+  return user?.role === "SUPPORT_STAFF" ? (
+    <Navigate to="/support" replace />
+  ) : (
+    <Dashboard />
+  );
+}
+
+function SupportHome() {
+  const { user } = useAuth();
+  return user?.role === "SUPERADMIN" || user?.role === "SUPPORT_STAFF" ? (
+    <SupportInbox />
+  ) : (
+    <Support />
+  );
+}
 
 export default function App() {
   return (
@@ -36,22 +62,67 @@ export default function App() {
 
       <Route element={<ProtectedRoute />}>
         <Route element={<AppShell />}>
-          <Route path="/" element={<Dashboard />} />
+          <Route path="/" element={<Home />} />
+          <Route path="/account/password" element={<ChangePassword />} />
 
-          <Route path="/patients" element={<Patients />} />
-          <Route path="/patients/new" element={<PatientForm />} />
-          <Route path="/patients/:id" element={<PatientDetail />} />
-          <Route path="/patients/:id/edit" element={<PatientForm />} />
+          {/* Support desk: SUPERADMIN and SUPPORT_STAFF */}
+          <Route
+            element={<RequireRole roles={["SUPERADMIN", "SUPPORT_STAFF"]} />}
+          >
+            <Route
+              path="/support/desk/:id"
+              element={<SupportDeskTicketPage />}
+            />
+            <Route
+              path="/register-laboratory"
+              element={<RegisterLaboratory />}
+            />
+          </Route>
 
-          <Route path="/orders" element={<Orders />} />
+          {/* Laboratory work: not available to support staff */}
+          <Route
+            element={
+              <RequireRole roles={["SUPERADMIN", "LAB_ADMIN", "LAB_TECH"]} />
+            }
+          >
+            <Route path="/patients" element={<Patients />} />
+            <Route path="/patients/new" element={<PatientForm />} />
+            <Route path="/patients/:id" element={<PatientDetail />} />
+            <Route path="/patients/:id/edit" element={<PatientForm />} />
 
-          <Route path="/results" element={<Results />} />
+            <Route path="/orders" element={<Orders />} />
 
-          <Route path="/reports" element={<Reports />} />
-          <Route path="/reports/:id" element={<ReportDetail />} />
+            <Route path="/results" element={<Results />} />
 
-          <Route path="/payments" element={<Payments />} />
-          <Route path="/support" element={<Support />} />
+            <Route path="/reports" element={<Reports />} />
+            <Route path="/reports/:id" element={<ReportDetail />} />
+
+            <Route path="/payments" element={<Payments />} />
+          </Route>
+
+          <Route
+            element={
+              <RequireRole
+                roles={[
+                  "SUPERADMIN",
+                  "SUPPORT_STAFF",
+                  "LAB_ADMIN",
+                  "LAB_TECH",
+                ]}
+              />
+            }
+          >
+            <Route path="/support" element={<SupportHome />} />
+          </Route>
+
+          {/* A laboratory's own tickets and the replies to them */}
+          <Route element={<RequireRole roles={["LAB_ADMIN", "LAB_TECH"]} />}>
+            <Route path="/support/tickets" element={<SupportTickets />} />
+            <Route
+              path="/support/tickets/:id"
+              element={<SupportTicketView />}
+            />
+          </Route>
 
           {/* SUPERADMIN only routes */}
           <Route element={<RequireRole role="SUPERADMIN" />}>
@@ -68,6 +139,7 @@ export default function App() {
               path="/admin/laboratories/:id/edit"
               element={<LaboratoryForm />}
             />
+            <Route path="/admin/support-team" element={<SupportTeam />} />
           </Route>
 
           {/* Admin routes accessible by SUPERADMIN and LAB_ADMIN */}
