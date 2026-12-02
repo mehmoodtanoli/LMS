@@ -2,12 +2,8 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { testsApi, laboratoriesApi } from "../api/resources";
 import { apiError } from "../api/client";
-import {
-  Empty,
-  ErrorMessage,
-  Loading,
-  date,
-} from "../components/Common";
+import { useAuth } from "../auth/AuthContext";
+import { Empty, ErrorMessage, Loading, date } from "../components/Common";
 import {
   TestTube2,
   Plus,
@@ -39,7 +35,20 @@ const blankTest = {
   parameters: [],
 };
 
+// SUPERADMIN manages everything; LAB_ADMIN only tests of their own laboratory.
+const canManageTest = (user, test) =>
+  user?.role === "SUPERADMIN" ||
+  (user?.role === "LAB_ADMIN" &&
+    Boolean(test.laboratoryId) &&
+    test.laboratoryId === user.laboratoryId);
+
+const confirmDeleteTest = (test) =>
+  window.confirm(
+    `Delete "${test.name}" (${test.code})? This cannot be undone. Tests already used in patient orders cannot be deleted.`,
+  );
+
 export default function Tests() {
+  const { user } = useAuth();
   const [tests, setTests] = useState([]);
   const [search, setSearch] = useState("");
   const [error, setError] = useState("");
@@ -56,6 +65,18 @@ export default function Tests() {
 
   useEffect(load, []);
 
+  const remove = async (test) => {
+    if (!confirmDeleteTest(test)) return;
+
+    setError("");
+    try {
+      await testsApi.remove(test.id);
+      load();
+    } catch (e) {
+      setError(apiError(e));
+    }
+  };
+
   const filtered = tests.filter((test) => {
     const query = search.toLowerCase();
     return (
@@ -71,7 +92,8 @@ export default function Tests() {
         <div>
           <h1 className="page-title">Tests Catalog</h1>
           <p className="page-subtitle">
-            Manage standardized laboratory investigation templates and parameter ranges ({filtered.length} total)
+            Manage standardized laboratory investigation templates and parameter
+            ranges ({filtered.length} total)
           </p>
         </div>
 
@@ -109,7 +131,7 @@ export default function Tests() {
                 <th>Scope</th>
                 <th>Parameters</th>
                 <th>Created</th>
-                <th style={{ textAlign: "right", width: "130px" }}>Actions</th>
+                <th style={{ textAlign: "right", width: "170px" }}>Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -186,12 +208,23 @@ export default function Tests() {
                         >
                           View
                         </Link>
-                        <Link
-                          to={`/admin/tests/${test.id}/edit`}
-                          className="action-text-btn"
-                        >
-                          Edit
-                        </Link>
+                        {canManageTest(user, test) && (
+                          <>
+                            <Link
+                              to={`/admin/tests/${test.id}/edit`}
+                              className="action-text-btn"
+                            >
+                              Edit
+                            </Link>
+                            <button
+                              type="button"
+                              className="action-text-btn-danger"
+                              onClick={() => remove(test)}
+                            >
+                              Delete
+                            </button>
+                          </>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -210,6 +243,8 @@ export default function Tests() {
 export function TestForm() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const isSuperAdmin = user?.role === "SUPERADMIN";
 
   const [form, setForm] = useState(blankTest);
   const [laboratories, setLaboratories] = useState([]);
@@ -217,23 +252,28 @@ export function TestForm() {
   const [busy, setBusy] = useState(Boolean(id));
 
   useEffect(() => {
-    laboratoriesApi
-      .listAll()
-      .then((r) => setLaboratories(r.data.laboratories || []))
-      .catch(() => {});
+    if (isSuperAdmin) {
+      laboratoriesApi
+        .listAll()
+        .then((r) => setLaboratories(r.data.laboratories || []))
+        .catch(() => {});
+    }
 
     if (!id) return;
 
     testsApi
       .get(id)
       .then((r) => {
-        const test = r.data.test;
+        const test = r.data.testDefinition;
         setForm({
           code: test.code || "",
           name: test.name || "",
           description: test.description || "",
           specimenType: test.specimenType || "",
-          price: test.price !== undefined && test.price !== null ? String(test.price) : "",
+          price:
+            test.price !== undefined && test.price !== null
+              ? String(test.price)
+              : "",
           laboratoryId: test.laboratoryId || "",
           parameters: (test.parameters || []).map((parameter) => ({
             name: parameter.name || "",
@@ -244,7 +284,7 @@ export function TestForm() {
       })
       .catch((e) => setError(apiError(e)))
       .finally(() => setBusy(false));
-  }, [id]);
+  }, [id, isSuperAdmin]);
 
   const updateParameter = (index, field, value) => {
     setForm((current) => ({
@@ -255,7 +295,7 @@ export function TestForm() {
               ...parameter,
               [field]: value,
             }
-          : parameter
+          : parameter,
       ),
     }));
   };
@@ -271,7 +311,7 @@ export function TestForm() {
     setForm((current) => ({
       ...current,
       parameters: current.parameters.filter(
-        (_, parameterIndex) => parameterIndex !== index
+        (_, parameterIndex) => parameterIndex !== index,
       ),
     }));
   };
@@ -288,19 +328,18 @@ export function TestForm() {
       order: index + 1,
     }));
 
+    // Optional fields are always sent so clearing one in the form clears it on
+    // the server, and removing every parameter really removes them.
     const data = {
       code: form.code.trim().toUpperCase(),
       name: form.name.trim(),
-      ...(form.price !== "" ? { price: Number(form.price) } : {}),
-      ...(form.description.trim()
-        ? { description: form.description.trim() }
-        : {}),
-      // Sent even when empty so clearing it in the form clears it on the server.
+      price: form.price !== "" ? Number(form.price) : 0,
+      description: form.description.trim() || null,
       specimenType: form.specimenType.trim() || null,
-      ...(form.laboratoryId.trim()
+      parameters,
+      ...(!id && isSuperAdmin && form.laboratoryId.trim()
         ? { laboratoryId: form.laboratoryId.trim() }
         : {}),
-      ...(parameters.length ? { parameters } : {}),
     };
 
     try {
@@ -308,7 +347,7 @@ export function TestForm() {
         ? await testsApi.update(id, data)
         : await testsApi.create(data);
 
-      navigate(`/admin/tests/${response.data.test.id}`);
+      navigate(`/admin/tests/${response.data.testDefinition.id}`);
     } catch (err) {
       setError(apiError(err));
     } finally {
@@ -329,9 +368,12 @@ export function TestForm() {
 
       <header className="page-header-simple">
         <div>
-          <h1 className="page-title">{id ? "Edit Test Definition" : "New Test Definition"}</h1>
+          <h1 className="page-title">
+            {id ? "Edit Test Definition" : "New Test Definition"}
+          </h1>
           <p className="page-subtitle">
-            Configure investigation codes, clinical parameters, fees, and normal reference ranges
+            Configure investigation codes, clinical parameters, fees, and normal
+            reference ranges
           </p>
         </div>
       </header>
@@ -357,7 +399,8 @@ export function TestForm() {
 
             <div className="form-group-clean">
               <label>
-                Test / Investigation Name <span className="required-star">*</span>
+                Test / Investigation Name{" "}
+                <span className="required-star">*</span>
               </label>
               <input
                 required
@@ -380,30 +423,39 @@ export function TestForm() {
                 value={form.price}
                 onChange={(e) => setForm({ ...form, price: e.target.value })}
               />
-              <span className="field-hint">Standard investigation billable rate in PKR</span>
-            </div>
-
-            <div className="form-group-clean">
-              <label>Scope / Assigned Laboratory</label>
-              <div className="select-wrapper">
-                <select
-                  value={form.laboratoryId}
-                  onChange={(e) =>
-                    setForm({ ...form, laboratoryId: e.target.value })
-                  }
-                >
-                  <option value="">Global Template (Accessible to all laboratories)</option>
-                  {laboratories.map((lab) => (
-                    <option key={lab.id} value={lab.id}>
-                      {lab.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
               <span className="field-hint">
-                Global templates can be ordered across any laboratory branch
+                Standard investigation billable rate in PKR
               </span>
             </div>
+
+            {isSuperAdmin && (
+              <div className="form-group-clean">
+                <label>Scope / Assigned Laboratory</label>
+                <div className="select-wrapper">
+                  <select
+                    disabled={Boolean(id)}
+                    value={form.laboratoryId}
+                    onChange={(e) =>
+                      setForm({ ...form, laboratoryId: e.target.value })
+                    }
+                  >
+                    <option value="">
+                      Global Template (Accessible to all laboratories)
+                    </option>
+                    {laboratories.map((lab) => (
+                      <option key={lab.id} value={lab.id}>
+                        {lab.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <span className="field-hint">
+                  {id
+                    ? "Scope cannot be changed after a test is created"
+                    : "Global templates can be ordered across any laboratory branch"}
+                </span>
+              </div>
+            )}
           </div>
 
           {/* Description */}
@@ -412,7 +464,9 @@ export function TestForm() {
             <input
               placeholder="e.g. Quantitative evaluation of blood cellular components"
               value={form.description}
-              onChange={(e) => setForm({ ...form, description: e.target.value })}
+              onChange={(e) =>
+                setForm({ ...form, description: e.target.value })
+              }
             />
           </div>
 
@@ -424,7 +478,9 @@ export function TestForm() {
               list="specimen-type-options"
               placeholder="e.g. Serum, Whole Blood (EDTA), Urine"
               value={form.specimenType}
-              onChange={(e) => setForm({ ...form, specimenType: e.target.value })}
+              onChange={(e) =>
+                setForm({ ...form, specimenType: e.target.value })
+              }
             />
             <datalist id="specimen-type-options">
               <option value="Serum" />
@@ -439,7 +495,10 @@ export function TestForm() {
           </div>
 
           {/* Parameters Builder */}
-          <div className="test-parameters-builder" style={{ marginTop: "12px" }}>
+          <div
+            className="test-parameters-builder"
+            style={{ marginTop: "12px" }}
+          >
             <div
               style={{
                 display: "flex",
@@ -453,7 +512,8 @@ export function TestForm() {
                   Test Parameters ({form.parameters.length})
                 </h3>
                 <p className="field-hint" style={{ margin: "2px 0 0" }}>
-                  Parameters define the individual numerical or textual fields evaluated in result entry
+                  Parameters define the individual numerical or textual fields
+                  evaluated in result entry
                 </p>
               </div>
 
@@ -469,7 +529,13 @@ export function TestForm() {
             </div>
 
             {form.parameters.length ? (
-              <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+              <div
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: "10px",
+                }}
+              >
                 {form.parameters.map((parameter, index) => (
                   <div
                     key={index}
@@ -488,30 +554,41 @@ export function TestForm() {
                         marginBottom: "10px",
                       }}
                     >
-                      <span style={{ fontSize: "0.82rem", fontWeight: 600, color: "#475569" }}>
+                      <span
+                        style={{
+                          fontSize: "0.82rem",
+                          fontWeight: 600,
+                          color: "#475569",
+                        }}
+                      >
                         Parameter #{index + 1}
                       </span>
                       <button
                         type="button"
                         className="action-text-btn-danger"
                         onClick={() => removeParameter(index)}
-                        style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}
+                        style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: "4px",
+                        }}
                       >
                         <Trash2 size={13} />
                         <span>Remove</span>
                       </button>
                     </div>
 
-                      <div
-                        className="test-param-grid"
-                        style={{
-                          display: "grid",
-                          gap: "12px",
-                        }}
-                      >
+                    <div
+                      className="test-param-grid"
+                      style={{
+                        display: "grid",
+                        gap: "12px",
+                      }}
+                    >
                       <div className="form-group-clean">
                         <label style={{ fontSize: "0.8rem" }}>
-                          Parameter Name <span className="required-star">*</span>
+                          Parameter Name{" "}
+                          <span className="required-star">*</span>
                         </label>
                         <input
                           required
@@ -537,12 +614,18 @@ export function TestForm() {
                       </div>
 
                       <div className="form-group-clean">
-                        <label style={{ fontSize: "0.8rem" }}>Normal Reference Range</label>
+                        <label style={{ fontSize: "0.8rem" }}>
+                          Normal Reference Range
+                        </label>
                         <input
                           placeholder="e.g. 13.5 - 17.5"
                           value={parameter.referenceRange}
                           onChange={(e) =>
-                            updateParameter(index, "referenceRange", e.target.value)
+                            updateParameter(
+                              index,
+                              "referenceRange",
+                              e.target.value,
+                            )
                           }
                           style={{ height: "36px", fontSize: "0.86rem" }}
                         />
@@ -563,7 +646,9 @@ export function TestForm() {
                   fontSize: "0.86rem",
                 }}
               >
-                No parameters added yet. Click &ldquo;Add Parameter&rdquo; to configure test fields, or leave empty for qualitative summary investigations.
+                No parameters added yet. Click &ldquo;Add Parameter&rdquo; to
+                configure test fields, or leave empty for qualitative summary
+                investigations.
               </div>
             )}
           </div>
@@ -583,7 +668,9 @@ export function TestForm() {
               disabled={busy}
             >
               <Save size={16} />
-              <span>{busy ? "Saving…" : id ? "Update Test" : "Save Test Definition"}</span>
+              <span>
+                {busy ? "Saving…" : id ? "Update Test" : "Save Test Definition"}
+              </span>
             </button>
           </div>
         </form>
@@ -594,6 +681,8 @@ export function TestForm() {
 
 export function TestDetail() {
   const { id } = useParams();
+  const navigate = useNavigate();
+  const { user } = useAuth();
   const [test, setTest] = useState(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -606,8 +695,20 @@ export function TestDetail() {
       .finally(() => setLoading(false));
   }, [id]);
 
+  const remove = async () => {
+    if (!confirmDeleteTest(test)) return;
+
+    setError("");
+    try {
+      await testsApi.remove(test.id);
+      navigate("/admin/tests");
+    } catch (e) {
+      setError(apiError(e));
+    }
+  };
+
   if (loading) return <Loading text="Loading test definition details…" />;
-  if (error) return <ErrorMessage error={error} />;
+  if (error && !test) return <ErrorMessage error={error} />;
   if (!test) return <Empty>Test definition record not found.</Empty>;
 
   const isGlobal = !test.laboratoryId;
@@ -641,9 +742,7 @@ export function TestDetail() {
               {" · "}Scope:{" "}
               <span
                 className={`status-pill ${
-                  isGlobal
-                    ? "status-badge-inprogress"
-                    : "status-badge-pending"
+                  isGlobal ? "status-badge-inprogress" : "status-badge-pending"
                 }`}
                 style={{ marginLeft: "4px" }}
               >
@@ -653,11 +752,24 @@ export function TestDetail() {
           </div>
         </div>
 
-        <Link className="btn-primary-action" to={`/admin/tests/${test.id}/edit`}>
-          <Edit size={16} />
-          <span>Edit Test</span>
-        </Link>
+        {canManageTest(user, test) && (
+          <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+            <button type="button" className="btn-cancel" onClick={remove}>
+              <Trash2 size={15} />
+              <span>Delete</span>
+            </button>
+            <Link
+              className="btn-primary-action"
+              to={`/admin/tests/${test.id}/edit`}
+            >
+              <Edit size={16} />
+              <span>Edit Test</span>
+            </Link>
+          </div>
+        )}
       </header>
+
+      <ErrorMessage error={error} />
 
       {/* Description Panel if any */}
       {test.description && (
@@ -665,10 +777,19 @@ export function TestDetail() {
           className="dashboard-panel"
           style={{ marginBottom: "20px", padding: "16px 20px" }}
         >
-          <span style={{ fontSize: "0.78rem", fontWeight: 700, color: "#64748b", textTransform: "uppercase" }}>
+          <span
+            style={{
+              fontSize: "0.78rem",
+              fontWeight: 700,
+              color: "#64748b",
+              textTransform: "uppercase",
+            }}
+          >
             Clinical Description
           </span>
-          <p style={{ margin: "4px 0 0", color: "#334155", fontSize: "0.9rem" }}>
+          <p
+            style={{ margin: "4px 0 0", color: "#334155", fontSize: "0.9rem" }}
+          >
             {test.description}
           </p>
         </div>
@@ -678,9 +799,15 @@ export function TestDetail() {
       <div className="dashboard-panel">
         <div className="panel-top-bar">
           <div>
-            <h2 className="panel-heading">Clinical Parameters & Reference Ranges</h2>
-            <p className="page-subtitle" style={{ fontSize: "0.8rem", marginTop: "2px" }}>
-              {parameters.length} parameter{parameters.length === 1 ? "" : "s"} defined for this test
+            <h2 className="panel-heading">
+              Clinical Parameters & Reference Ranges
+            </h2>
+            <p
+              className="page-subtitle"
+              style={{ fontSize: "0.8rem", marginTop: "2px" }}
+            >
+              {parameters.length} parameter{parameters.length === 1 ? "" : "s"}{" "}
+              defined for this test
             </p>
           </div>
         </div>
@@ -707,7 +834,9 @@ export function TestDetail() {
             </tbody>
           </table>
         ) : (
-          <div className="empty-subtext">No sub-parameters defined for this test.</div>
+          <div className="empty-subtext">
+            No sub-parameters defined for this test.
+          </div>
         )}
       </div>
     </div>

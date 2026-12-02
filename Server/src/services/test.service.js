@@ -17,7 +17,7 @@ function assertLaboratoryScope(user) {
     if (!user.laboratoryId) {
       throw new ApiError(
         403,
-        "User must be assigned to a laboratory before accessing tests."
+        "User must be assigned to a laboratory before accessing tests.",
       );
     }
 
@@ -36,13 +36,13 @@ function assertCanManageTest(user, testDefinition = null) {
     if (!user.laboratoryId) {
       throw new ApiError(
         403,
-        "LAB_ADMIN users must be assigned to a laboratory before managing tests."
+        "LAB_ADMIN users must be assigned to a laboratory before managing tests.",
       );
     }
     if (testDefinition && testDefinition.laboratoryId !== user.laboratoryId) {
       throw new ApiError(
         403,
-        "LAB_ADMIN can only modify or delete tests belonging to their own laboratory."
+        "LAB_ADMIN can only modify or delete tests belonging to their own laboratory.",
       );
     }
     return;
@@ -139,8 +139,8 @@ function buildParameterData(parameters) {
         parameter.order === undefined
           ? index + 1
           : Number.isInteger(Number(parameter.order))
-          ? Number(parameter.order)
-          : index + 1,
+            ? Number(parameter.order)
+            : index + 1,
     };
   });
 }
@@ -183,7 +183,7 @@ function handlePrismaError(error) {
       "A test definition with the same code already exists in this laboratory.",
       {
         fields: error.meta?.target ?? null,
-      }
+      },
     );
   }
 
@@ -193,7 +193,7 @@ function handlePrismaError(error) {
       "This test definition cannot be deleted because related records already exist.",
       {
         field: error.meta?.field_name ?? null,
-      }
+      },
     );
   }
 
@@ -202,6 +202,60 @@ function handlePrismaError(error) {
   }
 
   throw error;
+}
+
+async function assertNoDuplicateTest({ laboratoryId, code, name, excludeId }) {
+  const checks = [];
+
+  if (code) {
+    checks.push({ code: { equals: code, mode: "insensitive" } });
+  }
+
+  if (name) {
+    checks.push({ name: { equals: name, mode: "insensitive" } });
+  }
+
+  if (checks.length === 0) {
+    return;
+  }
+
+  // A lab sees its own tests plus global ones, so those are checked together.
+  // A global test is visible to every lab, so it is checked against everything.
+  const scope = laboratoryId
+    ? { OR: [{ laboratoryId }, { laboratoryId: null }] }
+    : {};
+
+  const duplicate = await prisma.testDefinition.findFirst({
+    where: {
+      AND: [
+        scope,
+        { OR: checks },
+        ...(excludeId ? [{ id: { not: excludeId } }] : []),
+      ],
+    },
+  });
+
+  if (!duplicate) {
+    return;
+  }
+
+  const where = duplicate.laboratoryId
+    ? "in this laboratory"
+    : "in the global catalog";
+
+  if (code && duplicate.code.toUpperCase() === code.toUpperCase()) {
+    throw new ApiError(
+      409,
+      `A test with the code "${duplicate.code}" already exists ${where} (${duplicate.name}). Use a different code or edit the existing test.`,
+      { field: "code" },
+    );
+  }
+
+  throw new ApiError(
+    409,
+    `A test named "${duplicate.name}" already exists ${where} (code ${duplicate.code}). Use a different name or edit the existing test.`,
+    { field: "name" },
+  );
 }
 
 function buildAccessibleWhere(user) {
@@ -234,6 +288,12 @@ async function createTestDefinition({ user, data }) {
   if (!testData.name) {
     throw new ApiError(400, "name is required.", { field: "name" });
   }
+
+  await assertNoDuplicateTest({
+    laboratoryId,
+    code: testData.code,
+    name: testData.name,
+  });
 
   try {
     const test = await prisma.testDefinition.create({
@@ -375,9 +435,25 @@ async function updateTestDefinition({ user, testId, data }) {
   if (Object.keys(testData).length === 0 && parameters === undefined) {
     throw new ApiError(
       400,
-      "At least one test field or parameters must be provided."
+      "At least one test field or parameters must be provided.",
     );
   }
+
+  // Only re-check what actually changed, so an existing duplicate can still
+  // have its parameters fixed before it is renamed or deleted.
+  await assertNoDuplicateTest({
+    laboratoryId: existingTestDefinition.laboratoryId,
+    code:
+      testData.code && testData.code !== existingTestDefinition.code
+        ? testData.code
+        : undefined,
+    name:
+      testData.name &&
+      testData.name.toLowerCase() !== existingTestDefinition.name.toLowerCase()
+        ? testData.name
+        : undefined,
+    excludeId: testId,
+  });
 
   try {
     const updatedTest = await prisma.$transaction(async (tx) => {
@@ -449,6 +525,18 @@ async function deleteTestDefinition({ user, testId }) {
   }
 
   assertCanManageTest(user, testDefinition);
+
+  const usageCount = await prisma.orderedTestItem.count({
+    where: { testDefinitionId: testId },
+  });
+
+  if (usageCount > 0) {
+    throw new ApiError(
+      409,
+      `This test is used in ${usageCount} patient order${usageCount === 1 ? "" : "s"} and cannot be deleted because it would break their records. Edit it instead.`,
+      { field: "id" },
+    );
+  }
 
   try {
     await prisma.testDefinition.delete({
