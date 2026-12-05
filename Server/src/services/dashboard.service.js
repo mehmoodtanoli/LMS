@@ -10,7 +10,17 @@ function getScope(user) {
     }
     return user.laboratoryId;
   }
-  throw new ApiError(403, "You are not authorized to access dashboard statistics.");
+  throw new ApiError(
+    403,
+    "You are not authorized to access dashboard statistics.",
+  );
+}
+
+const ACTIVE_WORK_LIMIT = 6;
+const ACTIVE_WORK_FETCH = 50;
+
+function roundMoney(value) {
+  return Math.round(Number(value || 0) * 100) / 100;
 }
 
 function getDayRange(now) {
@@ -36,7 +46,10 @@ async function getDashboardStatistics({ user, now = new Date() }) {
       status: { in: ["PENDING", "IN_PROGRESS"] },
       ...(laboratoryId ? { laboratoryId } : {}),
     },
-    OR: [{ result: { is: null } }, { result: { status: { not: "FINALIZED" } } }],
+    OR: [
+      { result: { is: null } },
+      { result: { status: { not: "FINALIZED" } } },
+    ],
   };
   const reportWhere = {
     status: "FINAL",
@@ -61,6 +74,20 @@ async function getDashboardStatistics({ user, now = new Date() }) {
       take: 8,
     },
   };
+  const activeWorkSelect = {
+    id: true,
+    orderNumber: true,
+    status: true,
+    createdAt: true,
+    patient: { select: { name: true, fullName: true } },
+    orderedTestItems: {
+      select: {
+        id: true,
+        testDefinition: { select: { code: true } },
+        result: { select: { status: true } },
+      },
+    },
+  };
   const orderScope = {
     ...orderWhere,
     status: { not: "CANCELLED" },
@@ -78,7 +105,7 @@ async function getDashboardStatistics({ user, now = new Date() }) {
     testsInCatalog,
     revenue,
     recentOrders,
-    activeWorkOrders,
+    openOrders,
   ] = await Promise.all([
     prisma.orderedTestItem.count({ where: pendingItemWhere }),
     prisma.$queryRaw`
@@ -103,8 +130,12 @@ async function getDashboardStatistics({ user, now = new Date() }) {
       ) order_payments ON order_payments.id = order_totals.id
       WHERE order_totals.total_amount > order_payments.paid_amount
     `,
-    prisma.patient.count({ where: { ...patientWhere, createdAt: { gte: start, lt: end } } }),
-    prisma.testOrder.count({ where: { ...orderWhere, createdAt: { gte: start, lt: end } } }),
+    prisma.patient.count({
+      where: { ...patientWhere, createdAt: { gte: start, lt: end } },
+    }),
+    prisma.testOrder.count({
+      where: { ...orderWhere, createdAt: { gte: start, lt: end } },
+    }),
     prisma.report.count({ where: reportWhere }),
     prisma.testDefinition.count({ where: testWhere }),
     prisma.payment.aggregate({ where: paymentWhere, _sum: { amount: true } }),
@@ -116,11 +147,29 @@ async function getDashboardStatistics({ user, now = new Date() }) {
     }),
     prisma.testOrder.findMany({
       where: { ...orderScope, status: { in: ["PENDING", "IN_PROGRESS"] } },
-      select: orderSelect,
-      orderBy: { createdAt: "desc" },
-      take: 4,
+      select: activeWorkSelect,
+      orderBy: { createdAt: "asc" },
+      take: ACTIVE_WORK_FETCH,
     }),
   ]);
+
+  // Oldest open order first. Orders with nothing left to enter are not "work".
+  const activeWorkOrders = openOrders
+    .map((order) => {
+      const orderedTestItems = order.orderedTestItems.map((item) => ({
+        id: item.id,
+        testDefinition: item.testDefinition,
+        pending: !item.result || item.result.status !== "FINALIZED",
+      }));
+      return {
+        ...order,
+        orderedTestItems,
+        testCount: orderedTestItems.length,
+        pendingCount: orderedTestItems.filter((item) => item.pending).length,
+      };
+    })
+    .filter((order) => order.pendingCount > 0)
+    .slice(0, ACTIVE_WORK_LIMIT);
 
   return {
     pendingResults,
@@ -135,4 +184,93 @@ async function getDashboardStatistics({ user, now = new Date() }) {
   };
 }
 
-export { getDashboardStatistics, getScope, getDayRange };
+// Patients who still owe money. Uses the same rule as the dashboard card:
+// finalized bills (totalAmount set) on non-cancelled orders, minus PAID payments.
+async function getDuesList({ user }) {
+  const laboratoryId = getScope(user);
+
+  const orders = await prisma.testOrder.findMany({
+    where: {
+      ...(laboratoryId ? { laboratoryId } : {}),
+      status: { not: "CANCELLED" },
+      totalAmount: { not: null },
+    },
+    select: {
+      id: true,
+      orderNumber: true,
+      createdAt: true,
+      totalAmount: true,
+      patient: {
+        select: {
+          id: true,
+          name: true,
+          fullName: true,
+          phone: true,
+          cnic: true,
+        },
+      },
+      payments: {
+        where: { status: "PAID" },
+        select: { amount: true },
+      },
+    },
+    orderBy: { createdAt: "asc" },
+  });
+
+  const byPatient = new Map();
+
+  for (const order of orders) {
+    const billed = roundMoney(order.totalAmount);
+    const paid = roundMoney(
+      order.payments.reduce(
+        (sum, payment) => sum + Number(payment.amount || 0),
+        0,
+      ),
+    );
+    const balance = roundMoney(billed - paid);
+
+    if (balance <= 0) continue;
+
+    const key = order.patient.id;
+    if (!byPatient.has(key)) {
+      byPatient.set(key, {
+        patientId: order.patient.id,
+        name: order.patient.name,
+        fullName: order.patient.fullName,
+        phone: order.patient.phone,
+        cnic: order.patient.cnic,
+        orderCount: 0,
+        billed: 0,
+        paid: 0,
+        balance: 0,
+        oldestOrderAt: order.createdAt,
+        orders: [],
+      });
+    }
+
+    const entry = byPatient.get(key);
+    entry.orderCount += 1;
+    entry.billed = roundMoney(entry.billed + billed);
+    entry.paid = roundMoney(entry.paid + paid);
+    entry.balance = roundMoney(entry.balance + balance);
+    entry.orders.push({
+      id: order.id,
+      orderNumber: order.orderNumber,
+      createdAt: order.createdAt,
+      billed,
+      paid,
+      balance,
+    });
+  }
+
+  const patients = [...byPatient.values()].sort(
+    (a, b) => b.balance - a.balance,
+  );
+  const totalDue = roundMoney(
+    patients.reduce((sum, patient) => sum + patient.balance, 0),
+  );
+
+  return { totalDue, patientCount: patients.length, patients };
+}
+
+export { getDashboardStatistics, getDuesList, getScope, getDayRange };

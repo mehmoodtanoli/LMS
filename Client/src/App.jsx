@@ -19,6 +19,8 @@ import Reports, { ReportDetail } from "./pages/Reports";
 
 import Payments from "./pages/Payments";
 
+import Dues from "./pages/Dues";
+
 import Laboratories, {
   LaboratoryForm,
   LaboratoryDetail,
@@ -103,12 +105,7 @@ export default function App() {
           <Route
             element={
               <RequireRole
-                roles={[
-                  "SUPERADMIN",
-                  "SUPPORT_STAFF",
-                  "LAB_ADMIN",
-                  "LAB_TECH",
-                ]}
+                roles={["SUPERADMIN", "SUPPORT_STAFF", "LAB_ADMIN", "LAB_TECH"]}
               />
             }
           >
@@ -144,6 +141,8 @@ export default function App() {
 
           {/* Admin routes accessible by SUPERADMIN and LAB_ADMIN */}
           <Route element={<RequireRole roles={["SUPERADMIN", "LAB_ADMIN"]} />}>
+            <Route path="/payments/dues" element={<Dues />} />
+
             <Route path="/admin/users" element={<Users />} />
             <Route path="/admin/users/new" element={<UserForm />} />
             <Route path="/admin/users/:id" element={<UserDetail />} />
