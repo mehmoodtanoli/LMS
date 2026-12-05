@@ -337,20 +337,30 @@ async function listTestDefinitions({ user, query }) {
   const { page, limit } = parsePagination(query);
   const skip = (page - 1) * limit;
 
-  const where = { ...accessibleWhere };
+  const and = [accessibleWhere];
+
+  // A lab that customized a global test only sees its own copy. Deleting the
+  // copy makes the global original visible again.
+  if (user.role === "LAB_ADMIN" || user.role === "LAB_TECH") {
+    and.push({
+      NOT: {
+        customizations: { some: { laboratoryId: user.laboratoryId } },
+      },
+    });
+  }
 
   if (query?.search) {
     const s = query.search.trim();
-    where.AND = [
-      {
-        OR: [
-          { code: { contains: s, mode: "insensitive" } },
-          { name: { contains: s, mode: "insensitive" } },
-          { description: { contains: s, mode: "insensitive" } },
-        ],
-      },
-    ];
+    and.push({
+      OR: [
+        { code: { contains: s, mode: "insensitive" } },
+        { name: { contains: s, mode: "insensitive" } },
+        { description: { contains: s, mode: "insensitive" } },
+      ],
+    });
   }
+
+  const where = { AND: and };
 
   const [tests, total] = await prisma.$transaction([
     prisma.testDefinition.findMany({
@@ -406,6 +416,95 @@ async function getTestDefinitionById({ user, testId }) {
   }
 
   return testDefinition;
+}
+
+async function customizeTestDefinition({ user, testId }) {
+  assertUuid(testId, "id");
+
+  if (user.role !== "LAB_ADMIN") {
+    throw new ApiError(
+      403,
+      "Only LAB_ADMIN users can customize a global test.",
+    );
+  }
+
+  if (!user.laboratoryId) {
+    throw new ApiError(
+      403,
+      "LAB_ADMIN users must be assigned to a laboratory before customizing tests.",
+    );
+  }
+
+  const include = {
+    parameters: {
+      orderBy: {
+        order: "asc",
+      },
+    },
+  };
+
+  const source = await prisma.testDefinition.findFirst({
+    where: { id: testId },
+    include,
+  });
+
+  if (!source) {
+    throw new ApiError(404, "Test definition not found.");
+  }
+
+  if (source.laboratoryId) {
+    throw new ApiError(
+      400,
+      "Only global tests can be customized. Edit this test directly.",
+      { field: "id" },
+    );
+  }
+
+  // One customized copy per lab per global test, so a repeat click is harmless.
+  const existingCopy = await prisma.testDefinition.findFirst({
+    where: { laboratoryId: user.laboratoryId, basedOnId: source.id },
+    include,
+  });
+
+  if (existingCopy) {
+    return { testDefinition: existingCopy, created: false };
+  }
+
+  try {
+    const copy = await prisma.testDefinition.create({
+      data: {
+        laboratoryId: user.laboratoryId,
+        basedOnId: source.id,
+        code: source.code,
+        name: source.name,
+        description: source.description,
+        specimenType: source.specimenType,
+        price: source.price,
+        parameters: {
+          create: source.parameters.map((parameter) => ({
+            name: parameter.name,
+            unit: parameter.unit,
+            referenceRange: parameter.referenceRange,
+            order: parameter.order,
+          })),
+        },
+      },
+      include,
+    });
+
+    await recordAuditLog({
+      laboratoryId: user.laboratoryId,
+      userId: user.id,
+      action: "TEST_CUSTOMIZED",
+      entity: "TestDefinition",
+      entityId: copy.id,
+      details: { basedOnId: source.id, code: copy.code, name: copy.name },
+    });
+
+    return { testDefinition: copy, created: true };
+  } catch (error) {
+    handlePrismaError(error);
+  }
 }
 
 async function updateTestDefinition({ user, testId, data }) {
@@ -561,6 +660,7 @@ export {
   createTestDefinition,
   listTestDefinitions,
   getTestDefinitionById,
+  customizeTestDefinition,
   updateTestDefinition,
   deleteTestDefinition,
 };

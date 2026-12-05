@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { testsApi, laboratoriesApi } from "../api/resources";
-import { apiError } from "../api/client";
+import client, { apiError } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import { Empty, ErrorMessage, Loading, date } from "../components/Common";
 import {
@@ -12,6 +12,7 @@ import {
   Save,
   Trash2,
   Edit,
+  Copy,
   Globe,
   Building2,
   FileText,
@@ -42,6 +43,18 @@ const canManageTest = (user, test) =>
     Boolean(test.laboratoryId) &&
     test.laboratoryId === user.laboratoryId);
 
+// Global tests are shared templates. A LAB_ADMIN customizes one by making
+// their own editable copy, so other laboratories are never affected.
+const canCustomizeTest = (user, test) =>
+  user?.role === "LAB_ADMIN" && !test.laboratoryId;
+
+const customizeTest = (test) => client.post(`/tests/${test.id}/customize`);
+
+const confirmCustomizeTest = (test) =>
+  window.confirm(
+    `Create your own editable copy of "${test.name}" (${test.code})? Changes you make apply only to your laboratory. The shared Global test is not changed.`,
+  );
+
 const confirmDeleteTest = (test) =>
   window.confirm(
     `Delete "${test.name}" (${test.code})? This cannot be undone. Tests already used in patient orders cannot be deleted.`,
@@ -49,10 +62,12 @@ const confirmDeleteTest = (test) =>
 
 export default function Tests() {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const [tests, setTests] = useState([]);
   const [search, setSearch] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
+  const [customizingId, setCustomizingId] = useState("");
 
   const load = () => {
     setLoading(true);
@@ -74,6 +89,20 @@ export default function Tests() {
       load();
     } catch (e) {
       setError(apiError(e));
+    }
+  };
+
+  const customize = async (test) => {
+    if (!confirmCustomizeTest(test)) return;
+
+    setError("");
+    setCustomizingId(test.id);
+    try {
+      const response = await customizeTest(test);
+      navigate(`/admin/tests/${response.data.testDefinition.id}/edit`);
+    } catch (e) {
+      setError(apiError(e));
+      setCustomizingId("");
     }
   };
 
@@ -187,7 +216,11 @@ export default function Tests() {
                             : "status-badge-pending"
                         }`}
                       >
-                        {isGlobal ? "Global" : "Laboratory"}
+                        {isGlobal
+                          ? "Global"
+                          : test.basedOnId
+                            ? "Customized"
+                            : "Laboratory"}
                       </span>
                     </td>
 
@@ -208,6 +241,18 @@ export default function Tests() {
                         >
                           View
                         </Link>
+                        {canCustomizeTest(user, test) && (
+                          <button
+                            type="button"
+                            className="action-text-btn"
+                            disabled={customizingId === test.id}
+                            onClick={() => customize(test)}
+                          >
+                            {customizingId === test.id
+                              ? "Customizing…"
+                              : "Customize"}
+                          </button>
+                        )}
                         {canManageTest(user, test) && (
                           <>
                             <Link
@@ -686,6 +731,7 @@ export function TestDetail() {
   const [test, setTest] = useState(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
+  const [customizing, setCustomizing] = useState(false);
 
   useEffect(() => {
     testsApi
@@ -704,6 +750,20 @@ export function TestDetail() {
       navigate("/admin/tests");
     } catch (e) {
       setError(apiError(e));
+    }
+  };
+
+  const customize = async () => {
+    if (!confirmCustomizeTest(test)) return;
+
+    setError("");
+    setCustomizing(true);
+    try {
+      const response = await customizeTest(test);
+      navigate(`/admin/tests/${response.data.testDefinition.id}/edit`);
+    } catch (e) {
+      setError(apiError(e));
+      setCustomizing(false);
     }
   };
 
@@ -746,11 +806,29 @@ export function TestDetail() {
                 }`}
                 style={{ marginLeft: "4px" }}
               >
-                {isGlobal ? "Global Template" : "Laboratory Specific"}
+                {isGlobal
+                  ? "Global Template"
+                  : test.basedOnId
+                    ? "Customized Copy"
+                    : "Laboratory Specific"}
               </span>
             </p>
           </div>
         </div>
+
+        {canCustomizeTest(user, test) && (
+          <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+            <button
+              type="button"
+              className="btn-primary-action"
+              disabled={customizing}
+              onClick={customize}
+            >
+              <Copy size={16} />
+              <span>{customizing ? "Customizing…" : "Customize"}</span>
+            </button>
+          </div>
+        )}
 
         {canManageTest(user, test) && (
           <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
