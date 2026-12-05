@@ -10,16 +10,24 @@ export const authApi = {
 // Fetches every page; the server returns at most 100 rows per page.
 // ponytail: loads the whole list into the page; move to server-side paging and search
 // when a lab has many thousands of rows.
-const listAll = (path) => async (params = {}) => {
-  const first = await client.get(path, { params: { ...params, page: 1, limit: 100 } });
-  const key = Object.keys(first.data || {}).find((k) => Array.isArray(first.data[k]));
-  const totalPages = first.meta?.totalPages || 1;
-  for (let page = 2; key && page <= totalPages; page += 1) {
-    const next = await client.get(path, { params: { ...params, page, limit: 100 } });
-    first.data[key].push(...next.data[key]);
-  }
-  return first;
-};
+const listAll =
+  (path) =>
+  async (params = {}) => {
+    const first = await client.get(path, {
+      params: { ...params, page: 1, limit: 100 },
+    });
+    const key = Object.keys(first.data || {}).find((k) =>
+      Array.isArray(first.data[k]),
+    );
+    const totalPages = first.meta?.totalPages || 1;
+    for (let page = 2; key && page <= totalPages; page += 1) {
+      const next = await client.get(path, {
+        params: { ...params, page, limit: 100 },
+      });
+      first.data[key].push(...next.data[key]);
+    }
+    return first;
+  };
 
 const resource = (path) => ({
   list: (params) => client.get(path, { params }),
@@ -37,7 +45,8 @@ ordersApi.finalizeBill = (orderId, data) =>
   client.post(`/test-orders/${orderId}/billing/finalize`, data);
 export const resultsApi = {
   ...resource("/results"),
-  amend: (id, data) => client.patch(`/results/${id}`, { ...data, isAmendment: true }),
+  amend: (id, data) =>
+    client.patch(`/results/${id}`, { ...data, isAmendment: true }),
 };
 export const reportsApi = { ...resource("/reports") };
 delete reportsApi.update;
@@ -51,7 +60,8 @@ delete paymentsApi.remove;
 
 const adminResource = (path) => ({
   ...resource(path),
-  setStatus: (id, isActive) => client.patch(`${path}/${id}/status`, { isActive }),
+  setStatus: (id, isActive) =>
+    client.patch(`${path}/${id}/status`, { isActive }),
 });
 
 export const laboratoriesApi = { ...adminResource("/admin/laboratories") };
@@ -65,7 +75,10 @@ export const laboratorySettingsApi = {
 export const adminUsersApi = { ...adminResource("/admin/users") };
 delete adminUsersApi.remove;
 
-export const adminDashboardApi = { summary: () => client.get("/admin/dashboard") };
+export const adminDashboardApi = {
+  summary: () => client.get("/admin/dashboard"),
+  dues: () => client.get("/admin/dashboard/dues"),
+};
 
 export const supportApi = {
   getConfig: () => client.get("/support/config"),
@@ -89,8 +102,7 @@ export const supportDeskApi = {
     client.post(`/support/desk/tickets/${id}/replies`, { message }),
   setStatus: (id, status) =>
     client.patch(`/support/desk/tickets/${id}/status`, { status }),
-  registerLaboratory: (data) =>
-    client.post("/support/desk/laboratories", data),
+  registerLaboratory: (data) => client.post("/support/desk/laboratories", data),
 };
 export const exportsApi = {
   datasets: () => client.get("/exports/datasets"),
