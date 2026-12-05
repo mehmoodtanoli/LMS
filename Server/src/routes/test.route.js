@@ -5,6 +5,7 @@ import {
   create,
   list,
   getById,
+  customize,
   update,
   remove,
 } from "../controllers/test.controller.js";
@@ -16,6 +17,7 @@ router.use(authMiddleware);
 router.post("/", asyncHandler(create));
 router.get("/", asyncHandler(list));
 router.get("/:id", asyncHandler(getById));
+router.post("/:id/customize", asyncHandler(customize));
 router.patch("/:id", asyncHandler(update));
 router.delete("/:id", asyncHandler(remove));
 

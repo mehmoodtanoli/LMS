@@ -76,6 +76,7 @@ model Patient {
 model TestDefinition {
   id               String            @id @default(uuid()) @db.Uuid
   laboratoryId     String?           @db.Uuid
+  basedOnId        String?           @db.Uuid
   code             String
   name             String
   description      String?
@@ -86,9 +87,12 @@ model TestDefinition {
   orderedTestItems OrderedTestItem[]
   parameters       TestParameter[]
   laboratory       Laboratory?       @relation(fields: [laboratoryId], references: [id])
+  basedOn          TestDefinition?   @relation("TestCustomization", fields: [basedOnId], references: [id], onDelete: SetNull)
+  customizations   TestDefinition[]  @relation("TestCustomization")
 
   @@unique([laboratoryId, code])
   @@index([laboratoryId])
+  @@index([basedOnId])
   @@map("test_definitions")
 }
 
