@@ -1,0 +1,3 @@
+ALTER TABLE "public"."laboratories"
+ADD COLUMN "printMarginTop" INTEGER NOT NULL DEFAULT 40,
+ADD COLUMN "printMarginBottom" INTEGER NOT NULL DEFAULT 28;

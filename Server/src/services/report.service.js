@@ -32,6 +32,8 @@ const REPORT_SELECT = {
       email: true,
       logoUrl: true,
       tagline: true,
+      printMarginTop: true,
+      printMarginBottom: true,
     },
   },
 

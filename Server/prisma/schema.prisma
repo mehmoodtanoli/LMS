@@ -15,6 +15,8 @@ model Laboratory {
   email           String?
   logoUrl         String?
   tagline         String?
+  printMarginTop    Int            @default(40)
+  printMarginBottom Int            @default(28)
   reportCounter   Int              @default(0)
   orderCounter    Int              @default(0)
   createdAt       DateTime         @default(now())

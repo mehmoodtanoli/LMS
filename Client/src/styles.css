@@ -2140,11 +2140,10 @@ a {
   /*
    * Lab report prints onto the lab's own pre-printed letterhead.
    * Top/bottom margins leave blank space for that header and footer.
-   * ponytail: fixed for all labs; move to a per-lab setting if letterheads differ.
+   * They are per-lab settings, injected by Reports.jsx while a report is open.
    */
   @page {
     size: A4 portrait;
-    margin: 45mm 15mm 30mm 15mm;
   }
   body {
     background: #ffffff !important;
