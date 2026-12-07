@@ -534,6 +534,7 @@ export default function Results() {
   const [confirmFinalizeOpen, setConfirmFinalizeOpen] = useState(false);
   const [amendModalOpen, setAmendModalOpen] = useState(false);
   const [amendmentReason, setAmendmentReason] = useState("");
+  const [amendValues, setAmendValues] = useState({});
 
   const inputRefs = useRef([]);
 
@@ -683,6 +684,46 @@ export default function Results() {
     }));
   };
 
+  // Amendment: values are edited inside the modal, separate from the locked view
+  const originalValues = useMemo(() => {
+    const v = activeItem?.result?.value;
+    return v && typeof v === "object" ? v : {};
+  }, [activeItem]);
+
+  const openAmendModal = () => {
+    const initial = {};
+    parameters.forEach((p) => {
+      initial[p.name] = (originalValues[p.name] ?? "").toString();
+    });
+    setAmendValues(initial);
+    setAmendmentReason("");
+    setError("");
+    setAmendModalOpen(true);
+  };
+
+  const closeAmendModal = () => {
+    setAmendModalOpen(false);
+    setAmendmentReason("");
+    setAmendValues({});
+  };
+
+  const handleAmendValueChange = (name, value) => {
+    setAmendValues((prev) => ({
+      ...prev,
+      [name]: value,
+    }));
+  };
+
+  const amendChangedCount = parameters.filter(
+    (p) =>
+      (amendValues[p.name] ?? "").toString().trim() !==
+      (originalValues[p.name] ?? "").toString().trim(),
+  ).length;
+
+  const amendHasEmpty = parameters.some(
+    (p) => (amendValues[p.name] ?? "").toString().trim() === "",
+  );
+
   const handleKeyDown = (e, index) => {
     if (e.key === "Enter" || e.key === "ArrowDown") {
       e.preventDefault();
@@ -764,6 +805,16 @@ export default function Results() {
     e.preventDefault();
     if (!activeItem?.result?.id || !amendmentReason.trim()) return;
 
+    if (amendChangedCount === 0) {
+      setError("Change at least one value before submitting an amendment.");
+      return;
+    }
+
+    if (amendHasEmpty) {
+      setError("All parameter values are required for an amendment.");
+      return;
+    }
+
     setError("");
     setSuccessMsg("");
     setSaving(true);
@@ -771,7 +822,7 @@ export default function Results() {
     try {
       const cleanedValues = {};
       parameters.forEach((p) => {
-        cleanedValues[p.name] = (paramValues[p.name] || "").toString().trim();
+        cleanedValues[p.name] = (amendValues[p.name] || "").toString().trim();
       });
 
       await resultsApi.amend(activeItem.result.id, {
@@ -781,8 +832,7 @@ export default function Results() {
       });
 
       setSuccessMsg("Result amended and updated successfully!");
-      setAmendModalOpen(false);
-      setAmendmentReason("");
+      closeAmendModal();
       loadData(true);
     } catch (err) {
       setError(apiError(err));
@@ -1108,7 +1158,7 @@ export default function Results() {
                         <button
                           type="button"
                           className="btn-cancel rx-btn-icon"
-                          onClick={() => setAmendModalOpen(true)}
+                          onClick={openAmendModal}
                         >
                           <Edit3 size={15} />
                           <span>Amend Result</span>
@@ -1237,21 +1287,21 @@ export default function Results() {
           {amendModalOpen && (
             <div
               className="modal-backdrop"
-              onClick={() => setAmendModalOpen(false)}
+              onClick={closeAmendModal}
               role="dialog"
               aria-modal="true"
             >
               <div
                 className="modal-card-clean"
                 onClick={(e) => e.stopPropagation()}
-                style={{ maxWidth: "520px" }}
+                style={{ maxWidth: "680px", width: "100%" }}
               >
                 <div className="modal-header-clean">
                   <h2>Amend Finalized Result</h2>
                   <button
                     type="button"
                     className="modal-close-btn"
-                    onClick={() => setAmendModalOpen(false)}
+                    onClick={closeAmendModal}
                   >
                     <X size={18} />
                   </button>
@@ -1266,9 +1316,86 @@ export default function Results() {
                       lineHeight: 1.5,
                     }}
                   >
-                    Please provide an audit reason for amending this finalized
-                    medical record:
+                    Correct the values for <strong>{panelName}</strong>, then
+                    provide an audit reason for amending this finalized medical
+                    record.
                   </p>
+
+                  <div
+                    style={{
+                      maxHeight: "320px",
+                      overflowY: "auto",
+                      border: "1px solid #e2e8f0",
+                      borderRadius: "8px",
+                      marginBottom: "16px",
+                    }}
+                  >
+                    <table className="rx-table">
+                      <thead>
+                        <tr>
+                          <th>Parameter</th>
+                          <th style={{ width: "150px" }}>Value</th>
+                          <th style={{ width: "90px" }}>Unit</th>
+                          <th style={{ width: "110px" }}>Range</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {parameters.map((param, index) => {
+                          const val = amendValues[param.name] ?? "";
+                          const flag = computeFlag(val, param.referenceRange);
+                          const flagClass =
+                            flag === "High"
+                              ? "high"
+                              : flag === "Low"
+                                ? "low"
+                                : "";
+                          const changed =
+                            val.toString().trim() !==
+                            (originalValues[param.name] ?? "")
+                              .toString()
+                              .trim();
+
+                          return (
+                            <tr key={param.id || param.name || index}>
+                              <td className="rx-param">
+                                {param.name}
+                                {changed && (
+                                  <span
+                                    style={{
+                                      marginLeft: "8px",
+                                      fontSize: "0.7rem",
+                                      fontWeight: 600,
+                                      color: "#1d4ed8",
+                                    }}
+                                  >
+                                    changed
+                                  </span>
+                                )}
+                              </td>
+                              <td>
+                                <input
+                                  type="text"
+                                  className={`rx-input ${flagClass}`}
+                                  placeholder="-"
+                                  value={val}
+                                  onChange={(e) =>
+                                    handleAmendValueChange(
+                                      param.name,
+                                      e.target.value,
+                                    )
+                                  }
+                                />
+                              </td>
+                              <td>{param.unit || "-"}</td>
+                              <td className="rx-range">
+                                {param.referenceRange || "-"}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
 
                   <div className="form-group-clean">
                     <label>
@@ -1287,14 +1414,24 @@ export default function Results() {
                     <button
                       type="button"
                       className="btn-cancel"
-                      onClick={() => setAmendModalOpen(false)}
+                      onClick={closeAmendModal}
                     >
                       Cancel
                     </button>
                     <button
                       type="submit"
                       className="btn-primary-action"
-                      disabled={saving || !amendmentReason.trim()}
+                      disabled={
+                        saving ||
+                        !amendmentReason.trim() ||
+                        amendChangedCount === 0 ||
+                        amendHasEmpty
+                      }
+                      title={
+                        amendChangedCount === 0
+                          ? "Change at least one value to amend"
+                          : undefined
+                      }
                     >
                       {saving ? "Saving Amendment…" : "Submit Amendment"}
                     </button>
