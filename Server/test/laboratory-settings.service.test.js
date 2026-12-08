@@ -107,3 +107,39 @@ test("laboratory profile reads are scoped to the requested laboratory", async ()
     prisma.laboratory.findUniqueOrThrow = originalFindUniqueOrThrow;
   }
 });
+
+test("print margins accept whole millimetres within range and reject the rest", async () => {
+  const originalUpdate = prisma.laboratory.update;
+  const originalAuditCreate = prisma.auditLog.create;
+  let updateArgs;
+  prisma.laboratory.update = async (args) => {
+    updateArgs = args;
+    return { ...laboratory(), printMarginTop: 38, printMarginBottom: 25 };
+  };
+  prisma.auditLog.create = async () => ({});
+
+  try {
+    await updateLaboratoryProfile({
+      user: { role: "LAB_ADMIN", laboratoryId },
+      data: { printMarginTop: 38, printMarginBottom: "25" },
+    });
+    assert.equal(updateArgs.data.printMarginTop, 38);
+    assert.equal(updateArgs.data.printMarginBottom, 25);
+
+    for (const data of [
+      { printMarginTop: 81 },
+      { printMarginTop: -1 },
+      { printMarginBottom: 61 },
+      { printMarginTop: 12.5 },
+      { printMarginBottom: "abc" },
+    ]) {
+      await assert.rejects(
+        updateLaboratoryProfile({ user: { role: "LAB_ADMIN", laboratoryId }, data }),
+        { statusCode: 400 }
+      );
+    }
+  } finally {
+    prisma.laboratory.update = originalUpdate;
+    prisma.auditLog.create = originalAuditCreate;
+  }
+});
