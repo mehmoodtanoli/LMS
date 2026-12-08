@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Building2, Image, Mail, MapPin, Phone, Save, Settings } from "lucide-react";
+import { Building2, Image, Mail, MapPin, Phone, Printer, Save, Settings } from "lucide-react";
 import { laboratorySettingsApi } from "../api/resources";
 import { apiError } from "../api/client";
 import { ErrorMessage, Loading } from "../components/Common";
@@ -12,7 +12,27 @@ const initialForm = {
   email: "",
   logoUrl: "",
   tagline: "",
+  printMarginTop: "40",
+  printMarginBottom: "28",
 };
+
+function formFromLaboratory(laboratory) {
+  return {
+    name: laboratory.name || "",
+    address: laboratory.address || "",
+    phone: laboratory.phone || "",
+    email: laboratory.email || "",
+    logoUrl: laboratory.logoUrl || "",
+    tagline: laboratory.tagline || "",
+    printMarginTop: String(laboratory.printMarginTop ?? 40),
+    printMarginBottom: String(laboratory.printMarginBottom ?? 28),
+  };
+}
+
+function validMargin(value, max) {
+  const number = Number(value);
+  return value !== "" && Number.isInteger(number) && number >= 0 && number <= max;
+}
 
 function LaboratoryProfileSettings() {
 
@@ -26,15 +46,7 @@ function LaboratoryProfileSettings() {
     laboratorySettingsApi
       .get()
       .then((response) => {
-        const laboratory = response.data.laboratory;
-        setForm({
-          name: laboratory.name || "",
-          address: laboratory.address || "",
-          phone: laboratory.phone || "",
-          email: laboratory.email || "",
-          logoUrl: laboratory.logoUrl || "",
-          tagline: laboratory.tagline || "",
-        });
+        setForm(formFromLaboratory(response.data.laboratory));
       })
       .catch((err) => setError(apiError(err)))
       .finally(() => setLoading(false));
@@ -55,18 +67,19 @@ function LaboratoryProfileSettings() {
       return;
     }
 
+    if (!validMargin(form.printMarginTop, 80) || !validMargin(form.printMarginBottom, 60)) {
+      setError("Print margins must be whole numbers: top 0 to 80 mm, bottom 0 to 60 mm.");
+      return;
+    }
+
     setSaving(true);
     try {
-      const response = await laboratorySettingsApi.update(form);
-      const laboratory = response.data.laboratory;
-      setForm({
-        name: laboratory.name || "",
-        address: laboratory.address || "",
-        phone: laboratory.phone || "",
-        email: laboratory.email || "",
-        logoUrl: laboratory.logoUrl || "",
-        tagline: laboratory.tagline || "",
+      const response = await laboratorySettingsApi.update({
+        ...form,
+        printMarginTop: Number(form.printMarginTop),
+        printMarginBottom: Number(form.printMarginBottom),
       });
+      setForm(formFromLaboratory(response.data.laboratory));
       setSuccess("Laboratory settings saved successfully.");
     } catch (err) {
       setError(apiError(err));
@@ -133,6 +146,24 @@ function LaboratoryProfileSettings() {
           <span>Logo URL</span>
           <input type="url" value={form.logoUrl} onChange={updateField("logoUrl")} placeholder="https://example.com/laboratory-logo.png" />
         </label>
+
+        <div className="settings-section-heading settings-section-heading-spaced">
+          <Printer size={18} />
+          <div>
+            <h2>Report printing</h2>
+            <p>Blank space left for your pre-printed letterhead. If the report prints too high, increase the top margin. If it prints too low, decrease it. In the browser print dialog, keep Margins on Default and Scale on 100%.</p>
+          </div>
+        </div>
+        <div className="settings-form-grid">
+          <label className="form-group-clean">
+            <span>Top margin (mm)</span>
+            <input type="number" min={0} max={80} step={1} value={form.printMarginTop} onChange={updateField("printMarginTop")} />
+          </label>
+          <label className="form-group-clean">
+            <span>Bottom margin (mm)</span>
+            <input type="number" min={0} max={60} step={1} value={form.printMarginBottom} onChange={updateField("printMarginBottom")} />
+          </label>
+        </div>
 
         <div className="settings-actions">
           <button type="submit" className="btn-primary-action" disabled={saving}>

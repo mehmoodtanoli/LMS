@@ -12,6 +12,13 @@ import { recordAuditLog } from "../utils/audit.js";
 const PROFILE_FIELDS = ["name", "address", "phone", "email", "logoUrl", "tagline"];
 const PROFILE_OPTIONAL_FIELDS = PROFILE_FIELDS.filter((field) => field !== "name");
 
+// Page margins (mm) left blank for the lab's pre-printed letterhead.
+const PRINT_MARGIN_LIMITS = {
+  printMarginTop: { min: 0, max: 80 },
+  printMarginBottom: { min: 0, max: 60 },
+};
+const PRINT_MARGIN_FIELDS = Object.keys(PRINT_MARGIN_LIMITS);
+
 function handlePrismaError(error) {
   if (error?.code === "P2025") {
     throw new ApiError(404, "Laboratory not found.");
@@ -26,7 +33,7 @@ function validateProfileData(data, { requireName = false } = {}) {
   }
 
   const unknownFields = Object.keys(data).filter(
-    (field) => !PROFILE_FIELDS.includes(field)
+    (field) => !PROFILE_FIELDS.includes(field) && !PRINT_MARGIN_FIELDS.includes(field)
   );
   if (unknownFields.length > 0) {
     throw new ApiError(400, `Unsupported laboratory profile field: ${unknownFields[0]}.`, {
@@ -35,6 +42,20 @@ function validateProfileData(data, { requireName = false } = {}) {
   }
 
   const profile = {};
+
+  for (const field of PRINT_MARGIN_FIELDS) {
+    if (data[field] === undefined) continue;
+    const { min, max } = PRINT_MARGIN_LIMITS[field];
+    const raw = data[field];
+    const value = typeof raw === "string" && raw.trim() !== "" ? Number(raw) : raw;
+    if (!Number.isInteger(value) || value < min || value > max) {
+      throw new ApiError(400, `${field} must be a whole number between ${min} and ${max} (mm).`, {
+        field,
+      });
+    }
+    profile[field] = value;
+  }
+
   for (const field of PROFILE_FIELDS) {
     if (data[field] === undefined) continue;
     if (typeof data[field] !== "string") {
@@ -103,6 +124,8 @@ const laboratorySelect = {
   email: true,
   logoUrl: true,
   tagline: true,
+  printMarginTop: true,
+  printMarginBottom: true,
   isActive: true,
   createdAt: true,
   updatedAt: true,

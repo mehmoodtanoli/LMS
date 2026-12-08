@@ -263,6 +263,8 @@ export default function Reports() {
   const testTitle = getReportTestTitle(previewReport);
   const reportRows = previewReport ? getReportRows(previewReport) : [];
   const laboratory = previewReport?.laboratory;
+  const printMarginTop = laboratory?.printMarginTop ?? 40;
+  const printMarginBottom = laboratory?.printMarginBottom ?? 28;
   const testsRequiredStr = (previewReport?.testItems || [])
     .map((i) => i.testDefinition?.name || i.testDefinition?.code)
     .filter(Boolean)
@@ -422,6 +424,9 @@ export default function Reports() {
                 </button>
               </div>
             </div>
+
+            {/* Per-lab margins for the pre-printed letterhead (header/footer space). */}
+            <style>{`@media print { @page { size: A4 portrait; margin: ${printMarginTop}mm 15mm ${printMarginBottom}mm 15mm; } }`}</style>
 
             {/* Printable Lab Report Format */}
             <div className="printable-lab-report" id="printable-report">
