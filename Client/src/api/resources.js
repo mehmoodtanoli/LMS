@@ -51,6 +51,10 @@ export const resultsApi = {
 export const reportsApi = { ...resource("/reports") };
 delete reportsApi.update;
 
+export const publicReportsApi = {
+  verify: (token) => client.get(`/public/reports/${encodeURIComponent(token)}`),
+};
+
 export const paymentsApi = {
   ...resource("/payments"),
   billing: (orderId) => client.get(`/payments/order/${orderId}/billing`),

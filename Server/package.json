@@ -31,15 +31,20 @@
   "private": true,
   "dependencies": {
     "@prisma/client": "6.14.0",
+    "@fontsource/noto-naskh-arabic": "^5.3.1",
+    "@fontsource/noto-sans": "^5.3.1",
     "@sentry/node": "^11.16.0",
     "bcryptjs": "^2.4.3",
+    "bidi-shaper": "^0.1.2",
     "cors": "^2.8.5",
     "dotenv": "^16.4.5",
     "express": "^4.19.2",
     "fflate": "^0.8.3",
     "jsonwebtoken": "^9.0.2",
     "morgan": "^1.10.0",
-    "prisma": "6.14.0"
+    "pdfkit": "^0.21.0",
+    "prisma": "6.14.0",
+    "qrcode": "^1.5.4"
   },
   "devDependencies": {
     "nodemon": "^3.1.4"

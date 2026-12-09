@@ -8,27 +8,27 @@ datasource db {
 }
 
 model Laboratory {
-  id              String           @id @default(uuid()) @db.Uuid
-  name            String
-  address         String?
-  phone           String?
-  email           String?
-  logoUrl         String?
-  tagline         String?
-  printMarginTop    Int            @default(40)
-  printMarginBottom Int            @default(28)
-  reportCounter   Int              @default(0)
-  orderCounter    Int              @default(0)
-  createdAt       DateTime         @default(now())
-  updatedAt       DateTime         @updatedAt
-  isActive        Boolean          @default(true)
-  patients        Patient[]
-  payments        Payment[]
-  reports         Report[]
-  testDefinitions TestDefinition[]
-  testOrders      TestOrder[]
-  users           User[]
-  supportTickets  SupportTicket[]
+  id                String           @id @default(uuid()) @db.Uuid
+  name              String
+  address           String?
+  phone             String?
+  email             String?
+  logoUrl           String?
+  tagline           String?
+  printMarginTop    Int              @default(40)
+  printMarginBottom Int              @default(28)
+  reportCounter     Int              @default(0)
+  orderCounter      Int              @default(0)
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+  isActive          Boolean          @default(true)
+  patients          Patient[]
+  payments          Payment[]
+  reports           Report[]
+  testDefinitions   TestDefinition[]
+  testOrders        TestOrder[]
+  users             User[]
+  supportTickets    SupportTicket[]
 
   @@map("laboratories")
 }
@@ -176,21 +176,22 @@ model Result {
 }
 
 model Report {
-  id               String       @id @default(uuid()) @db.Uuid
-  laboratoryId     String       @db.Uuid
-  orderId          String       @db.Uuid
-  status           ReportStatus @default(DRAFT)
-  title            String?
-  snapshot         Json?
-  version          Int          @default(1)
-  reportNumber     Int
-  previousReportId String?      @db.Uuid
-  createdAt        DateTime     @default(now())
-  updatedAt        DateTime     @updatedAt
-  laboratory       Laboratory   @relation(fields: [laboratoryId], references: [id])
-  order            TestOrder    @relation(fields: [orderId], references: [id])
-  previousReport   Report?      @relation("ReportHistory", fields: [previousReportId], references: [id])
-  amendedReports   Report[]     @relation("ReportHistory")
+  id                String       @id @default(uuid()) @db.Uuid
+  laboratoryId      String       @db.Uuid
+  orderId           String       @db.Uuid
+  status            ReportStatus @default(DRAFT)
+  title             String?
+  snapshot          Json?
+  verificationToken String?      @unique
+  version           Int          @default(1)
+  reportNumber      Int
+  previousReportId  String?      @db.Uuid
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+  laboratory        Laboratory   @relation(fields: [laboratoryId], references: [id])
+  order             TestOrder    @relation(fields: [orderId], references: [id])
+  previousReport    Report?      @relation("ReportHistory", fields: [previousReportId], references: [id])
+  amendedReports    Report[]     @relation("ReportHistory")
 
   @@unique([orderId, version])
   @@unique([laboratoryId, reportNumber, version])

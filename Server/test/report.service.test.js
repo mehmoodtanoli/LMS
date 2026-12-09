@@ -9,6 +9,8 @@ import {
 } from "../src/services/report.service.js";
 import prisma from "../src/config/prisma.js";
 
+process.env.PUBLIC_APP_URL ||= "http://localhost:5173";
+
 const scalar = (result) => ({
   testDefinition: { parameters: [] },
   result,
@@ -270,18 +272,115 @@ test("issuing a FINAL report completes the order", async () => {
       laboratory: { update: async () => ({ reportCounter: 1 }) },
       report: {
         findFirst: async () => null,
-        create: async () => ({ id: "rep-1", status: "FINAL" }),
+        create: async ({ data }) => ({ id: "rep-1", ...data }),
       },
       testOrder: { update: async ({ data }) => { orderStatus = data.status; } },
       auditLog: { create: async () => ({}) },
     });
 
   try {
-    await createReport({
+    const report = await createReport({
       user: { id: "u1", role: "LAB_ADMIN", laboratoryId: labId },
       data: { orderId, status: "FINAL" },
     });
     assert.equal(orderStatus, "COMPLETED");
+    assert.match(report.verificationUrl, /^http:\/\/localhost:5173\/verify\/[a-f\d]{64}$/);
+  } finally {
+    prisma.testOrder.findFirst = originalFindFirst;
+    prisma.$transaction = originalTransaction;
+  }
+});
+
+test("manual amendment transfers the verification token in the transaction", async () => {
+  const orderId = "00000000-0000-0000-0000-000000000022";
+  const labId = "00000000-0000-0000-0000-000000000001";
+  const originalFindFirst = prisma.testOrder.findFirst;
+  const originalTransaction = prisma.$transaction;
+  prisma.testOrder.findFirst = async () => ({
+    id: orderId,
+    laboratoryId: labId,
+    status: "COMPLETED",
+    notes: null,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+    laboratory: { id: labId, name: "Lab" },
+    patient: {
+      id: "p1",
+      name: "A",
+      fullName: "A",
+      cnic: null,
+      phone: null,
+      age: 1,
+      ageUnit: "YEARS",
+      gender: "MALE",
+      address: null,
+      laboratoryId: labId,
+    },
+    orderedTestItems: [
+      {
+        id: "i1",
+        price: 0,
+        notes: null,
+        testDefinition: {
+          id: "t1",
+          code: "T",
+          name: "Test",
+          price: 0,
+          laboratoryId: null,
+          parameters: [],
+        },
+        result: {
+          id: "r1",
+          status: "FINALIZED",
+          value: "ok",
+          unit: null,
+          referenceRange: null,
+          interpretation: null,
+          notes: null,
+          finalizedAt: new Date(),
+          finalizedById: null,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        },
+      },
+    ],
+  });
+
+  const token = "b".repeat(64);
+  const operations = [];
+  let newReportData;
+  prisma.$transaction = async (callback) =>
+    callback({
+      report: {
+        findFirst: async () => ({
+          id: "rep-1",
+          version: 1,
+          status: "FINAL",
+          reportNumber: 8,
+          verificationToken: token,
+        }),
+        update: async ({ data }) => {
+          operations.push("supersede");
+          assert.equal(data.verificationToken, null);
+        },
+        create: async ({ data }) => {
+          operations.push("create");
+          newReportData = data;
+          return { id: "rep-2", ...data };
+        },
+      },
+      testOrder: { update: async () => ({}) },
+      auditLog: { create: async () => ({}) },
+    });
+
+  try {
+    const report = await createReport({
+      user: { id: "u1", role: "LAB_ADMIN", laboratoryId: labId },
+      data: { orderId, status: "AMENDED" },
+    });
+    assert.deepEqual(operations, ["supersede", "create"]);
+    assert.equal(newReportData.verificationToken, token);
+    assert.equal(report.status, "AMENDED");
   } finally {
     prisma.testOrder.findFirst = originalFindFirst;
     prisma.$transaction = originalTransaction;

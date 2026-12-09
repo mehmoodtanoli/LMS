@@ -37,6 +37,7 @@ import SupportDeskTicketPage from "./pages/SupportDeskTicket";
 import SupportTeam from "./pages/SupportTeam";
 import RegisterLaboratory from "./pages/RegisterLaboratory";
 import ChangePassword from "./pages/ChangePassword";
+import VerifyReport from "./pages/VerifyReport";
 
 // Support staff have no laboratory dashboard; their home is the support desk.
 function Home() {
@@ -61,6 +62,7 @@ export default function App() {
   return (
     <Routes>
       <Route path="/login" element={<Login />} />
+      <Route path="/verify/:token" element={<VerifyReport />} />
 
       <Route element={<ProtectedRoute />}>
         <Route element={<AppShell />}>

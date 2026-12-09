@@ -19,6 +19,7 @@ import {
   Activity,
   Trash2,
 } from "lucide-react";
+import { QRCodeSVG } from "qrcode.react";
 import {
   ChevronDecorativeBar,
 } from "../components/XpertLogo";
@@ -151,6 +152,20 @@ function getReportRows(report) {
   return [];
 }
 
+function normalizePakistaniPhone(phone) {
+  const digits = String(phone || "").replace(/\D/g, "");
+  if (/^03\d{9}$/.test(digits)) return `92${digits.slice(1)}`;
+  if (/^92\d{10}$/.test(digits)) return digits;
+  return "";
+}
+
+function getWhatsAppUrl(report) {
+  const phone = normalizePakistaniPhone(report.patient?.phone);
+  if (!phone || !report.pdfUrl) return "";
+  const message = `Your ${report.reportNo} laboratory report is ready. Download the PDF: ${report.pdfUrl}`;
+  return `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
+}
+
 export default function Reports() {
   const [reports, setReports] = useState([]);
   const [orders, setOrders] = useState([]);
@@ -222,6 +237,8 @@ export default function Reports() {
           status: rep.status,
           version: rep.version || 1,
           createdAt: rep.createdAt,
+          verificationUrl: rep.verificationUrl || "",
+          pdfUrl: rep.pdfUrl || "",
           title: rep.title || "Diagnostic Pathology Report",
           results: testItems.map((i) => i.result).filter(Boolean),
           notes: order?.notes || "",
@@ -320,6 +337,9 @@ export default function Reports() {
                 const initials = getInitials(name);
                 const testItems = report.testItems || [];
                 const finalizedStr = formatFinalizedDate(report.createdAt, idx);
+                const whatsappUrl = ["FINAL", "AMENDED"].includes(report.status)
+                  ? getWhatsAppUrl(report)
+                  : "";
 
                 return (
                   <tr key={report.id || idx}>
@@ -367,6 +387,16 @@ export default function Reports() {
                           <Printer size={15} />
                           <span>View & Print</span>
                         </button>
+                        {whatsappUrl && (
+                          <a
+                            className="btn-print-action"
+                            href={whatsappUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            <span>Send on WhatsApp</span>
+                          </a>
+                        )}
                         {canDelete && (
                           <button
                             type="button"
@@ -564,6 +594,19 @@ export default function Reports() {
                       </span>
                     </div>
                   </div>
+                  {["FINAL", "AMENDED"].includes(previewReport.status) &&
+                    previewReport.verificationUrl && (
+                      <div className="report-verification-qr">
+                        <QRCodeSVG
+                          value={previewReport.verificationUrl}
+                          size={76}
+                          level="M"
+                          includeMargin
+                          aria-label="Scan to verify this report"
+                        />
+                        <span>Scan to verify</span>
+                      </div>
+                    )}
                 </div>
               </div>
 

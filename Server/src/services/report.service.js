@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import prisma from "../config/prisma.js";
 import ApiError from "../utils/ApiError.js";
 import {
@@ -17,6 +18,7 @@ const REPORT_SELECT = {
   status: true,
   title: true,
   snapshot: true,
+  verificationToken: true,
   version: true,
   reportNumber: true,
   previousReportId: true,
@@ -206,6 +208,40 @@ function handlePrismaError(error) {
   }
 
   throw error;
+}
+
+function generateVerificationToken() {
+  return randomBytes(32).toString("hex");
+}
+
+function buildPublicReportLinks(token) {
+  const configuredUrl = process.env.PUBLIC_APP_URL?.trim();
+  if (!configuredUrl) {
+    throw new ApiError(500, "PUBLIC_APP_URL is not configured.");
+  }
+
+  let baseUrl;
+  try {
+    baseUrl = new URL(configuredUrl);
+  } catch {
+    throw new ApiError(500, "PUBLIC_APP_URL must be a valid absolute URL.");
+  }
+
+  if (baseUrl.protocol !== "http:" && baseUrl.protocol !== "https:") {
+    throw new ApiError(500, "PUBLIC_APP_URL must use HTTP or HTTPS.");
+  }
+
+  return {
+    verificationUrl: new URL(`/verify/${token}`, baseUrl).toString(),
+    pdfUrl: new URL(`/api/public/reports/${token}/pdf`, baseUrl).toString(),
+  };
+}
+
+function reportWithPublicLinks(report) {
+  const { verificationToken, ...publicReport } = report;
+  return verificationToken
+    ? { ...publicReport, ...buildPublicReportLinks(verificationToken) }
+    : publicReport;
 }
 
 async function findAccessibleOrder({ user, orderId }) {
@@ -457,15 +493,17 @@ async function createReport({ user, data }) {
           version: true,
           status: true,
           reportNumber: true,
+          verificationToken: true,
         },
       });
 
       // Idempotent finalize: do not create duplicate FINAL reports when retrying
       if (targetStatus === "FINAL" && latestReport?.status === "FINAL") {
-        return await tx.report.findUnique({
+        const existingReport = await tx.report.findUnique({
           where: { id: latestReport.id },
           select: REPORT_SELECT,
         });
+        return reportWithPublicLinks(existingReport);
       }
 
       // Report Integrity Guard 3: Version 1 cannot start as AMENDED (Fixes A5)
@@ -477,12 +515,20 @@ async function createReport({ user, data }) {
       }
 
       const nextVersion = latestReport ? latestReport.version + 1 : 1;
+      const tokenToTransfer =
+        targetStatus === "AMENDED" &&
+        ["FINAL", "AMENDED"].includes(latestReport?.status)
+          ? latestReport.verificationToken || generateVerificationToken()
+          : null;
 
       // Report Integrity Guard 4: Mark previous report as SUPERSEDED (Fixes A5)
       if (latestReport) {
         await tx.report.update({
           where: { id: latestReport.id },
-          data: { status: "SUPERSEDED" },
+          data: {
+            status: "SUPERSEDED",
+            ...(tokenToTransfer ? { verificationToken: null } : {}),
+          },
         });
       }
 
@@ -495,6 +541,10 @@ async function createReport({ user, data }) {
           previousReportId: latestReport ? latestReport.id : null,
           snapshot,
           status: targetStatus,
+          verificationToken:
+            targetStatus === "FINAL"
+              ? generateVerificationToken()
+              : tokenToTransfer,
           ...(reportData.title ? { title: reportData.title } : {}),
         },
         select: REPORT_SELECT,
@@ -525,8 +575,8 @@ async function createReport({ user, data }) {
         },
       });
 
-      return report;
-    });
+      return reportWithPublicLinks(report);
+    }, { maxWait: 10000, timeout: 20000 });
   } catch (error) {
     handlePrismaError(error);
   }
@@ -579,7 +629,7 @@ async function listReports({ user, query }) {
   ]);
 
   return {
-    reports,
+    reports: reports.map(reportWithPublicLinks),
     meta: {
       page,
       limit,
@@ -605,7 +655,7 @@ async function getReportById({ user, reportId }) {
     throw new ApiError(404, "Report not found.");
   }
 
-  return report;
+  return reportWithPublicLinks(report);
 }
 
 // Deletes the whole report (every version of it for that order).
@@ -654,4 +704,6 @@ export {
   buildReportSnapshot,
   buildListWhere,
   resolveReportNumber,
+  generateVerificationToken,
+  buildPublicReportLinks,
 };
