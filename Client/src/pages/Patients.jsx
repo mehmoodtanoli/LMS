@@ -21,6 +21,7 @@ import {
   patientName,
   formatAge,
 } from "../components/Common";
+import { orderCode } from "../utils/orderCode";
 import {
   ArrowLeft,
   UserPlus,
@@ -47,6 +48,8 @@ const blank = {
   address: "",
   laboratoryId: "",
 };
+
+const formatRs = (value) => `Rs ${Number(value || 0).toLocaleString()}`;
 
 export default function Patients() {
   const [patients, setPatients] = useState([]);
@@ -507,6 +510,7 @@ export function PatientForm() {
 
 export function PatientDetail() {
   const { id } = useParams();
+  const { user } = useAuth();
 
   const [patient, setPatient] = useState(null);
   const [related, setRelated] = useState(null);
@@ -550,6 +554,41 @@ export function PatientDetail() {
       .join("")
       .slice(0, 2)
       .toUpperCase() || "PT";
+  const paidByOrder = new Map();
+  for (const payment of related.payments) {
+    if (payment.status !== "PAID") continue;
+    const orderId = payment.orderId || payment.order?.id;
+    paidByOrder.set(
+      orderId,
+      (paidByOrder.get(orderId) || 0) + Number(payment.amount || 0),
+    );
+  }
+  const ordersWithBilling = related.orders.map((order) => {
+    const billed =
+      order.totalAmount === null || order.totalAmount === undefined
+        ? null
+        : Number(order.totalAmount);
+    const paid = paidByOrder.get(order.id) || 0;
+    return {
+      ...order,
+      billed,
+      paid,
+      balance: billed === null ? null : Math.max(0, billed - paid),
+    };
+  });
+  const activeOrders = ordersWithBilling.filter(
+    (order) => order.status !== "CANCELLED",
+  );
+  const totalBilled = activeOrders.reduce(
+    (sum, order) => sum + (order.billed || 0),
+    0,
+  );
+  const totalPaid = activeOrders.reduce((sum, order) => sum + order.paid, 0);
+  const totalBalance = activeOrders.reduce(
+    (sum, order) => sum + (order.balance || 0),
+    0,
+  );
+  const canCollect = user?.role === "LAB_ADMIN" || user?.role === "SUPERADMIN";
 
   return (
     <div className="patient-detail-page">
@@ -621,40 +660,74 @@ export function PatientDetail() {
         </div>
 
         {related.orders.length ? (
-          <table className="clean-table">
-            <thead>
-              <tr>
-                <th>Test Ordered</th>
-                <th>Status</th>
-                <th>Created</th>
-              </tr>
-            </thead>
-            <tbody>
-              {related.orders.map((o) => (
-                <tr key={o.id}>
-                  <td className="cell-param-name">
-                    {(o.orderedTestItems || [])
-                      .map((item) => item.testDefinition?.name || item.testDefinition?.code)
-                      .join(", ") || "Diagnostic Panel"}
-                  </td>
-                  <td>
-                    <span
-                      className={`status-pill ${
-                        o.status === "COMPLETED"
-                          ? "status-badge-finalized"
-                          : o.status === "IN_PROGRESS"
-                          ? "status-badge-inprogress"
-                          : "status-badge-pending"
-                      }`}
-                    >
-                      {o.status}
-                    </span>
-                  </td>
-                  <td className="cell-created">{date(o.createdAt)}</td>
+          <>
+            <p className="page-subtitle">
+              Total billed: {formatRs(totalBilled)} · Total paid: {formatRs(totalPaid)} ·
+              {" "}Total balance: {formatRs(totalBalance)}
+            </p>
+            <table className="clean-table">
+              <thead>
+                <tr>
+                  <th>Test Ordered</th>
+                  <th>Status</th>
+                  <th>Created</th>
+                  <th>Billed</th>
+                  <th>Paid</th>
+                  <th>Balance</th>
+                  <th></th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {ordersWithBilling.map((o) => (
+                  <tr key={o.id}>
+                    <td className="cell-param-name">
+                      {(o.orderedTestItems || [])
+                        .map((item) => item.testDefinition?.name || item.testDefinition?.code)
+                        .join(", ") || "Diagnostic Panel"}
+                    </td>
+                    <td>
+                      <span
+                        className={`status-pill ${
+                          o.status === "COMPLETED"
+                            ? "status-badge-finalized"
+                            : o.status === "IN_PROGRESS"
+                            ? "status-badge-inprogress"
+                            : "status-badge-pending"
+                        }`}
+                      >
+                        {o.status}
+                      </span>
+                    </td>
+                    <td className="cell-created">{date(o.createdAt)}</td>
+                    <td>{o.billed === null ? "Not billed" : formatRs(o.billed)}</td>
+                    <td>{formatRs(o.paid)}</td>
+                    <td>
+                      {o.status === "CANCELLED"
+                        ? "Cancelled"
+                        : o.balance === null
+                        ? "Not billed"
+                        : o.balance === 0
+                        ? "Paid"
+                        : formatRs(o.balance)}
+                    </td>
+                    <td>
+                      {canCollect &&
+                        o.status !== "CANCELLED" &&
+                        (o.balance > 0 || o.balance === null) && (
+                          <Link
+                            to={`/payments?orderId=${encodeURIComponent(o.id)}`}
+                            className="btn-primary-action"
+                            style={{ textDecoration: "none" }}
+                          >
+                            Collect
+                          </Link>
+                        )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </>
         ) : (
           <div className="empty-subtext">No orders recorded for this patient yet.</div>
         )}
