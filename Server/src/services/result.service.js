@@ -7,7 +7,12 @@ import {
   normalizeOptionalString,
 } from "../utils/validators.js";
 import { recordAuditLog } from "../utils/audit.js";
-import { hasCompleteResult, buildReportSnapshot, resolveReportNumber } from "./report.service.js";
+import {
+  hasCompleteResult,
+  buildReportSnapshot,
+  resolveReportNumber,
+  generateVerificationToken,
+} from "./report.service.js";
 
 const VALID_RESULT_STATUSES = [
   "PENDING",
@@ -408,7 +413,7 @@ async function createResult({ user, data }) {
       }
 
       return result;
-    });
+    }, { maxWait: 10000, timeout: 20000 });
   } catch (error) {
     handlePrismaError(error);
   }
@@ -600,10 +605,19 @@ async function ensureFinalReportForOrder(tx, user, orderId, { amended = false } 
   const latestReport = await tx.report.findFirst({
     where: { orderId },
     orderBy: { version: "desc" },
-    select: { id: true, version: true, status: true, reportNumber: true },
+    select: {
+      id: true,
+      version: true,
+      status: true,
+      reportNumber: true,
+      verificationToken: true,
+    },
   });
 
   const isIssued = latestReport?.status === "FINAL" || latestReport?.status === "AMENDED";
+  const tokenToTransfer = isIssued
+    ? latestReport.verificationToken || generateVerificationToken()
+    : null;
 
   // Issued report already matches the results; nothing to do unless a result was amended.
   if (isIssued && !amended) {
@@ -622,7 +636,10 @@ async function ensureFinalReportForOrder(tx, user, orderId, { amended = false } 
   if (latestReport) {
     await tx.report.update({
       where: { id: latestReport.id },
-      data: { status: "SUPERSEDED" },
+      data: {
+        status: "SUPERSEDED",
+        ...(tokenToTransfer ? { verificationToken: null } : {}),
+      },
     });
   }
 
@@ -635,6 +652,7 @@ async function ensureFinalReportForOrder(tx, user, orderId, { amended = false } 
       previousReportId: latestReport ? latestReport.id : null,
       snapshot,
       status: isIssued ? "AMENDED" : "FINAL",
+      verificationToken: isIssued ? tokenToTransfer : generateVerificationToken(),
     },
   });
 
@@ -855,7 +873,7 @@ async function updateResult({ user, resultId, data }) {
       }
 
       return updatedResult;
-    });
+    }, { maxWait: 10000, timeout: 20000 });
 
     return updated;
   } catch (error) {
