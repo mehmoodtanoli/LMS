@@ -1,4 +1,5 @@
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useState, useMemo, useRef } from "react";
+import { useSearchParams } from "react-router-dom";
 import { ordersApi, paymentsApi } from "../api/resources";
 import { apiError } from "../api/client";
 import { trackAnalyticsEvent } from "../analytics";
@@ -23,6 +24,8 @@ function formatAmount(value) {
 
 export default function Payments() {
   const { user } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const orderId = searchParams.get("orderId");
   const canRecordPayments = user?.role === "LAB_ADMIN" || user?.role === "SUPERADMIN";
   const canFinalizeBills = user?.role === "LAB_ADMIN";
   const [payments, setPayments] = useState([]);
@@ -39,11 +42,13 @@ export default function Payments() {
     notes: "",
   });
   const [search, setSearch] = useState("");
+  const [patientSearch, setPatientSearch] = useState("");
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [printReceipt, setPrintReceipt] = useState(null);
+  const handledOrderId = useRef("");
 
   const load = () => {
     setLoading(true);
@@ -87,6 +92,7 @@ export default function Payments() {
   };
 
   const handleOrderChange = async (orderId) => {
+    setError("");
     setForm((prev) => ({ ...prev, orderId, amount: "" }));
     setSelectedBilling(null);
 
@@ -113,6 +119,78 @@ export default function Payments() {
       setLoadingBilling(false);
     }
   };
+
+  const clearOrderQuery = () => {
+    if (!searchParams.has("orderId")) return;
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.delete("orderId");
+    setSearchParams(nextParams, { replace: true });
+  };
+
+  const closeModal = () => {
+    setIsModalOpen(false);
+    clearOrderQuery();
+  };
+
+  useEffect(() => {
+    if (!orderId) {
+      handledOrderId.current = "";
+      return;
+    }
+    if (loading || error || handledOrderId.current === orderId) return;
+    handledOrderId.current = orderId;
+
+    if (!orders.some((order) => order.id === orderId)) {
+      setError("Order not found.");
+      return;
+    }
+
+    setPatientSearch("");
+    setIsModalOpen(true);
+    handleOrderChange(orderId);
+  }, [loading, orders, orderId, error]);
+
+  const paidByOrder = useMemo(() => {
+    const amounts = new Map();
+    for (const payment of payments) {
+      if (payment.status !== "PAID") continue;
+      const id = payment.orderId || payment.order?.id;
+      amounts.set(
+        id,
+        (amounts.get(id) || 0) + Number(payment.amount || 0),
+      );
+    }
+    return amounts;
+  }, [payments]);
+
+  const orderOptions = useMemo(() => {
+    const query = patientSearch.trim().toLowerCase();
+    const availableOrders = orders
+      .filter((order) => {
+        if (order.status === "CANCELLED") return false;
+        const totalAmount = Number(order.totalAmount);
+        const paid = paidByOrder.get(order.id) || 0;
+        const isUnbilled = order.totalAmount === null || order.totalAmount === undefined;
+        if (!isUnbilled && totalAmount - paid <= 0) return false;
+        return !query || patientName(order.patient).toLowerCase().includes(query);
+      })
+      .sort((a, b) => {
+        const aDue = a.totalAmount !== null && a.totalAmount !== undefined;
+        const bDue = b.totalAmount !== null && b.totalAmount !== undefined;
+        const aRemaining = Number(a.totalAmount || 0) - (paidByOrder.get(a.id) || 0);
+        const bRemaining = Number(b.totalAmount || 0) - (paidByOrder.get(b.id) || 0);
+        const aHasDue = aDue && aRemaining > 0;
+        const bHasDue = bDue && bRemaining > 0;
+        if (aHasDue !== bHasDue) return aHasDue ? -1 : 1;
+        const createdDifference = new Date(a.createdAt) - new Date(b.createdAt);
+        return aHasDue ? createdDifference : -createdDifference;
+      });
+    const selectedOrder = orders.find((order) => order.id === form.orderId);
+    if (selectedOrder && !availableOrders.some((order) => order.id === selectedOrder.id)) {
+      return [selectedOrder, ...availableOrders];
+    }
+    return availableOrders;
+  }, [orders, paidByOrder, patientSearch, form.orderId]);
 
   // A bill that differs from the test prices needs a reason (discount, extra charge).
   const billDiffers =
@@ -154,6 +232,7 @@ export default function Payments() {
       });
       setSelectedBilling(null);
       setIsModalOpen(false);
+      clearOrderQuery();
       load();
     } catch (err) {
       setError(apiError(err));
@@ -191,16 +270,13 @@ export default function Payments() {
   // Outstanding = finalized bills minus what was paid against them.
   // (Payment rows are receipts and are always PAID, so dues come from orders.)
   const totalPending = useMemo(() => {
-    const paidByOrder = {};
-    for (const p of payments) {
-      if (p.status !== "PAID") continue;
-      const id = p.orderId || p.order?.id;
-      paidByOrder[id] = (paidByOrder[id] || 0) + Number(p.amount || 0);
-    }
     return orders
       .filter((o) => o.status !== "CANCELLED" && o.totalAmount !== null && o.totalAmount !== undefined)
-      .reduce((sum, o) => sum + Math.max(0, Number(o.totalAmount) - (paidByOrder[o.id] || 0)), 0);
-  }, [payments, orders]);
+      .reduce(
+        (sum, o) => sum + Math.max(0, Number(o.totalAmount) - (paidByOrder.get(o.id) || 0)),
+        0,
+      );
+  }, [orders, paidByOrder]);
 
   // Filtered payments
   const filteredPayments = useMemo(() => {
@@ -225,6 +301,8 @@ export default function Payments() {
         <button
           className="btn-primary-action"
           onClick={() => {
+            setError("");
+            setPatientSearch("");
             setForm({
               orderId: "",
               orderTotalAmount: "",
@@ -372,7 +450,7 @@ export default function Payments() {
       {isModalOpen && (
         <div
           className="modal-backdrop"
-          onClick={() => setIsModalOpen(false)}
+          onClick={closeModal}
           role="dialog"
           aria-modal="true"
         >
@@ -386,7 +464,7 @@ export default function Payments() {
               <button
                 type="button"
                 className="modal-close-btn"
-                onClick={() => setIsModalOpen(false)}
+                onClick={closeModal}
                 aria-label="Close"
               >
                 <X size={18} />
@@ -398,21 +476,34 @@ export default function Payments() {
                 <label>
                   Choose Test Order <span className="required-star">*</span>
                 </label>
+                <input
+                  type="search"
+                  placeholder="Search patients by name..."
+                  value={patientSearch}
+                  onChange={(e) => setPatientSearch(e.target.value)}
+                />
                 <select
                   required
                   value={form.orderId}
                   onChange={(e) => handleOrderChange(e.target.value)}
                 >
                   <option value="">Select an order...</option>
-                  {orders.map((o) => {
+                  {orderOptions.map((o) => {
                     const name = patientName(o.patient);
-                    const testsStr = o.orderedTestItems
-                      ?.map((x) => x.testDefinition?.code || x.testDefinition?.name)
-                      .join(", ");
                     const code = orderCode(o);
+                    const isUnbilled = o.totalAmount === null || o.totalAmount === undefined;
+                    const paid = paidByOrder.get(o.id) || 0;
+                    const remaining = Number(o.totalAmount || 0) - paid;
+                    const state = o.status === "CANCELLED"
+                      ? "Cancelled"
+                      : isUnbilled
+                      ? "Not billed"
+                      : remaining <= 0
+                      ? "Paid in full"
+                      : `Due Rs ${Number(remaining.toFixed(2)).toLocaleString()}`;
                     return (
                       <option key={o.id} value={o.id}>
-                        {code} · {name} — {testsStr || "Diagnostic tests"}
+                        {code} · {name} · {state}
                       </option>
                     );
                   })}
@@ -571,7 +662,7 @@ export default function Payments() {
                     (selectedBilling && selectedBilling.remainingAmount !== null &&
                       selectedBilling.remainingAmount <= 0)
                   }
-                  min="1"
+                  min="0.01"
                   max={selectedBilling?.remainingAmount !== null ? selectedBilling?.remainingAmount : undefined}
                   step="0.01"
                   placeholder="e.g. 1500"
@@ -636,7 +727,7 @@ export default function Payments() {
                 {canRecordPayments && <button
                   type="button"
                   className="btn-cancel"
-                  onClick={() => setIsModalOpen(false)}
+                  onClick={closeModal}
                 >
                   Cancel
                 </button>}
