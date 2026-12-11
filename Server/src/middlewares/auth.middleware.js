@@ -51,6 +51,17 @@ const authMiddleware = asyncHandler(async (req, res, next) => {
     throw new ApiError(401, "Your password was changed. Please log in again.");
   }
 
+  const allowedDuringForcedPasswordChange =
+    req.baseUrl === "/api/auth" &&
+    ((req.method === "GET" && req.path === "/me") ||
+      (req.method === "POST" &&
+        ["/change-password", "/logout"].includes(req.path)));
+  if (user.mustChangePassword && !allowedDuringForcedPasswordChange) {
+    throw new ApiError(403, "You must change your password before continuing.", {
+      code: "PASSWORD_CHANGE_REQUIRED",
+    });
+  }
+
   // Reject requests when the laboratory is inactive (SUPERADMIN is exempt) (Fixes A9)
   if (
     user.role !== "SUPERADMIN" &&
@@ -69,6 +80,7 @@ const authMiddleware = asyncHandler(async (req, res, next) => {
     role: user.role,
     laboratoryId: user.laboratoryId,
     laboratory: user.laboratory,
+    mustChangePassword: user.mustChangePassword,
   };
 
   next();

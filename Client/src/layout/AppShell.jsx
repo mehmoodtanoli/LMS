@@ -17,7 +17,9 @@ import {
   LifeBuoy,
   Menu,
   X,
+  Megaphone,
 } from "lucide-react";
+import AnnouncementBanner from "../components/AnnouncementBanner";
 
 const links = [
   ["/", "Dashboard", LayoutDashboard],
@@ -26,12 +28,6 @@ const links = [
   ["/results", "Result Entry", FlaskConical],
   ["/reports", "Reports", FileText],
   ["/payments", "Payments", CreditCard],
-];
-
-const adminLinks = [
-  ["/admin/laboratories", "Laboratories", Activity],
-  ["/admin/users", "Users", Users],
-  ["/admin/tests", "Tests Catalog", TestTube2],
 ];
 
 export default function AppShell() {
@@ -161,6 +157,26 @@ export default function AppShell() {
                   <span>Laboratories</span>
                 </NavLink>
               )}
+              {user?.role === "SUPERADMIN" && (
+                <>
+                  <NavLink
+                    to="/admin/subscriptions"
+                    className={({ isActive }) => `nav-item ${isActive ? "active" : ""}`}
+                    onClick={closeMobileNav}
+                  >
+                    <CreditCard size={18} className="nav-icon" />
+                    <span>Subscriptions</span>
+                  </NavLink>
+                  <NavLink
+                    to="/admin/announcements"
+                    className={({ isActive }) => `nav-item ${isActive ? "active" : ""}`}
+                    onClick={closeMobileNav}
+                  >
+                    <Megaphone size={18} className="nav-icon" />
+                    <span>Announcements</span>
+                  </NavLink>
+                </>
+              )}
               <NavLink
                 to="/admin/users"
                 className={({ isActive }) => `nav-item ${isActive ? "active" : ""}`}
@@ -187,6 +203,16 @@ export default function AppShell() {
             >
               <Settings size={18} className="nav-icon" />
               <span>Settings</span>
+            </NavLink>
+          )}
+          {(user?.role === "LAB_ADMIN" || user?.role === "LAB_TECH") && (
+            <NavLink
+              to="/announcements/past"
+              className={({ isActive }) => `nav-item ${isActive ? "active" : ""}`}
+              onClick={closeMobileNav}
+            >
+              <Megaphone size={18} className="nav-icon" />
+              <span>Past notices</span>
             </NavLink>
           )}
 
@@ -242,6 +268,9 @@ export default function AppShell() {
       </aside>
 
       <main className="workspace-main">
+        {(user?.role === "LAB_ADMIN" || user?.role === "LAB_TECH") && (
+          <AnnouncementBanner />
+        )}
         <div className="workspace-content">
           <Outlet />
         </div>

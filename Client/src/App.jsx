@@ -8,6 +8,10 @@ import AppShell from "./layout/AppShell";
 import Login from "./pages/Login";
 
 import Dashboard from "./pages/Dashboard";
+import PlatformDashboard from "./pages/PlatformDashboard";
+import Subscriptions from "./pages/Subscriptions";
+import AnnouncementsAdmin from "./pages/AnnouncementsAdmin";
+import PastAnnouncements from "./pages/PastAnnouncements";
 
 import Patients, { PatientForm, PatientDetail } from "./pages/Patients";
 
@@ -42,6 +46,7 @@ import VerifyReport from "./pages/VerifyReport";
 // Support staff have no laboratory dashboard; their home is the support desk.
 function Home() {
   const { user } = useAuth();
+  if (user?.role === "SUPERADMIN") return <PlatformDashboard />;
   return user?.role === "SUPPORT_STAFF" ? (
     <Navigate to="/support" replace />
   ) : (
@@ -77,10 +82,16 @@ export default function App() {
               path="/support/desk/:id"
               element={<SupportDeskTicketPage />}
             />
-            <Route
-              path="/register-laboratory"
-              element={<RegisterLaboratory />}
-            />
+          </Route>
+
+          <Route element={<RequireRole role="SUPERADMIN" />}>
+            <Route path="/register-laboratory" element={<RegisterLaboratory />} />
+            <Route path="/admin/subscriptions" element={<Subscriptions />} />
+            <Route path="/admin/announcements" element={<AnnouncementsAdmin />} />
+          </Route>
+
+          <Route element={<RequireRole roles={["LAB_ADMIN", "LAB_TECH"]} />}>
+            <Route path="/announcements/past" element={<PastAnnouncements />} />
           </Route>
 
           {/* Laboratory work: not available to support staff */}
@@ -128,7 +139,7 @@ export default function App() {
             <Route path="/admin/laboratories" element={<Laboratories />} />
             <Route
               path="/admin/laboratories/new"
-              element={<LaboratoryForm />}
+              element={<RegisterLaboratory />}
             />
             <Route
               path="/admin/laboratories/:id"

@@ -1,7 +1,17 @@
-import { Navigate, Outlet } from "react-router-dom";
+import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import { Loading } from "./Common";
-export default function ProtectedRoute() { const { user, loading } = useAuth(); return loading ? <Loading text="Restoring session…" /> : user ? <Outlet /> : <Navigate to="/login" replace />; }
+export default function ProtectedRoute() {
+  const { user, loading } = useAuth();
+  const location = useLocation();
+  if (loading) return <Loading text="Restoring session…" />;
+  if (!user) return <Navigate to="/login" replace />;
+  if (user.mustChangePassword && location.pathname !== "/account/password") {
+    return <Navigate to="/account/password" replace />;
+  }
+  return <Outlet />;
+}
+
 export function RequireRole({ role, roles }) {
   const { user } = useAuth();
   if (!user) return <Navigate to="/login" replace />;

@@ -5,7 +5,7 @@ import { getSummary, getDues } from "../controllers/dashboard.controller.js";
 
 const router = Router();
 
-router.use(authMiddleware, requireRole("SUPERADMIN", "LAB_ADMIN"));
+router.use(authMiddleware, requireRole("LAB_ADMIN"));
 
 router.get("/", asyncHandler(getSummary));
 router.get("/dues", asyncHandler(getDues));

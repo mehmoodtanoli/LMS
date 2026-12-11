@@ -127,12 +127,33 @@ const laboratorySelect = {
   printMarginTop: true,
   printMarginBottom: true,
   isActive: true,
+  plan: true,
+  subscriptionStartDate: true,
+  nextDueDate: true,
   createdAt: true,
   updatedAt: true,
   _count: { select: { users: true, patients: true } },
 };
 
-async function createLaboratory({ data }) {
+async function attachLastActivity(laboratories) {
+  if (laboratories.length === 0) return laboratories;
+
+  const activity = await prisma.auditLog.groupBy({
+    by: ["laboratoryId"],
+    where: { laboratoryId: { in: laboratories.map((lab) => lab.id) } },
+    _max: { createdAt: true },
+  });
+  const lastActivityByLab = new Map(
+    activity.map((entry) => [entry.laboratoryId, entry._max.createdAt]),
+  );
+
+  return laboratories.map((lab) => ({
+    ...lab,
+    lastActivityAt: lastActivityByLab.get(lab.id) ?? null,
+  }));
+}
+
+async function createLaboratory({ data, actor }) {
   const name = normalizeString(data.name);
 
   if (!name) {
@@ -146,13 +167,14 @@ async function createLaboratory({ data }) {
 
   await recordAuditLog({
     laboratoryId: lab.id,
+    userId: actor?.id,
     action: "LABORATORY_CREATED",
     entity: "Laboratory",
     entityId: lab.id,
     details: { name },
   });
 
-  return lab;
+  return (await attachLastActivity([lab]))[0];
 }
 
 async function listLaboratories({ query }) {
@@ -175,7 +197,7 @@ async function listLaboratories({ query }) {
   ]);
 
   return {
-    laboratories,
+    laboratories: await attachLastActivity(laboratories),
     meta: {
       page,
       limit,
@@ -209,10 +231,11 @@ async function getLaboratoryById({ laboratoryId }) {
     throw new ApiError(404, "Laboratory not found.");
   }
 
-  return laboratory;
+  const [withActivity] = await attachLastActivity([laboratory]);
+  return withActivity;
 }
 
-async function updateLaboratory({ laboratoryId, data }) {
+async function updateLaboratory({ laboratoryId, data, actor }) {
   assertUuid(laboratoryId, "id");
 
   const updateData = validateProfileData(data);
@@ -230,6 +253,7 @@ async function updateLaboratory({ laboratoryId, data }) {
 
     await recordAuditLog({
       laboratoryId,
+      userId: actor?.id,
       action: "LABORATORY_UPDATED",
       entity: "Laboratory",
       entityId: laboratoryId,
@@ -266,10 +290,11 @@ async function updateLaboratoryProfile({ user, data }) {
   return updateLaboratory({
     laboratoryId: user.laboratoryId,
     data: validateProfileData(data),
+    actor: user,
   });
 }
 
-async function setLaboratoryStatus({ laboratoryId, isActive }) {
+async function setLaboratoryStatus({ laboratoryId, isActive, actor }) {
   assertUuid(laboratoryId, "id");
 
   if (typeof isActive !== "boolean") {
@@ -287,6 +312,7 @@ async function setLaboratoryStatus({ laboratoryId, isActive }) {
 
     await recordAuditLog({
       laboratoryId,
+      userId: actor?.id,
       action: isActive ? "LABORATORY_ACTIVATED" : "LABORATORY_DEACTIVATED",
       entity: "Laboratory",
       entityId: laboratoryId,
