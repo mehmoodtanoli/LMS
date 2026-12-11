@@ -24,10 +24,12 @@ import {
 } from "lucide-react";
 
 export default function Users() {
+  const { user: authUser } = useAuth();
   const [users, setUsers] = useState([]);
   const [search, setSearch] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
+  const [resetCredential, setResetCredential] = useState(null);
 
   const load = () => {
     setLoading(true);
@@ -44,6 +46,20 @@ export default function Users() {
     try {
       await adminUsersApi.setStatus(user.id, !user.isActive);
       load();
+    } catch (e) {
+      setError(apiError(e));
+    }
+  };
+
+  const resetPassword = async (user) => {
+    setError("");
+    setResetCredential(null);
+    try {
+      const response = await adminUsersApi.resetPassword(user.id);
+      setResetCredential({
+        email: user.email,
+        password: response.data.temporaryPassword,
+      });
     } catch (e) {
       setError(apiError(e));
     }
@@ -71,6 +87,16 @@ export default function Users() {
       </header>
 
       <ErrorMessage error={error} />
+      {resetCredential && (
+        <div className="temporary-password-notice" role="status">
+          <strong>Temporary password for {resetCredential.email}</strong>
+          <p>{resetCredential.password}</p>
+          <span>Copy it now. It will not be shown again, and the user must change it at next login.</span>
+          <button type="button" className="action-text-btn" onClick={() => setResetCredential(null)}>
+            Dismiss
+          </button>
+        </div>
+      )}
 
       <div className="orders-toolbar" style={{ marginBottom: "20px" }}>
         <div className="search-box" style={{ maxWidth: "460px" }}>
@@ -153,17 +179,23 @@ export default function Users() {
                         >
                           Edit
                         </Link>
-                        <button
-                          type="button"
-                          className={
-                            u.isActive
-                              ? "action-text-btn-danger"
-                              : "action-text-btn"
-                          }
-                          onClick={() => toggle(u)}
-                        >
-                          {u.isActive ? "Deactivate" : "Activate"}
-                        </button>
+                        {authUser?.role === "SUPERADMIN" &&
+                          u.role !== "SUPERADMIN" &&
+                          u.id !== authUser.id && (
+                            <button type="button" className="action-text-btn" onClick={() => resetPassword(u)}>
+                              Reset password
+                            </button>
+                          )}
+                        {!(authUser?.role === "SUPERADMIN" &&
+                          (u.role === "SUPERADMIN" || u.id === authUser.id)) && (
+                          <button
+                            type="button"
+                            className={u.isActive ? "action-text-btn-danger" : "action-text-btn"}
+                            onClick={() => toggle(u)}
+                          >
+                            {u.isActive ? "Disable" : "Enable"}
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -398,6 +430,8 @@ export function UserDetail() {
   const { id } = useParams();
   const [user, setUser] = useState(null);
   const [error, setError] = useState("");
+  const [resetCredential, setResetCredential] = useState("");
+  const { user: authUser } = useAuth();
 
   const load = () => {
     adminUsersApi
@@ -412,6 +446,17 @@ export function UserDetail() {
     try {
       await adminUsersApi.setStatus(id, !user.isActive);
       load();
+    } catch (e) {
+      setError(apiError(e));
+    }
+  };
+
+  const resetPassword = async () => {
+    setError("");
+    setResetCredential("");
+    try {
+      const response = await adminUsersApi.resetPassword(id);
+      setResetCredential(response.data.temporaryPassword);
     } catch (e) {
       setError(apiError(e));
     }
@@ -457,15 +502,38 @@ export function UserDetail() {
             <Edit size={15} />
             <span>Edit</span>
           </Link>
-          <button
-            type="button"
-            className={user.isActive ? "btn-cancel" : "btn-primary-action"}
-            onClick={toggle}
-          >
-            {user.isActive ? "Deactivate" : "Activate"}
-          </button>
+          {authUser?.role === "SUPERADMIN" &&
+            user.role !== "SUPERADMIN" &&
+            user.id !== authUser.id && (
+              <>
+                <button type="button" className="btn-cancel" onClick={resetPassword}>
+                  Reset password
+                </button>
+                <button
+                  type="button"
+                  className={user.isActive ? "btn-cancel" : "btn-primary-action"}
+                  onClick={toggle}
+                >
+                  {user.isActive ? "Disable" : "Enable"}
+                </button>
+              </>
+            )}
+          {authUser?.role !== "SUPERADMIN" && (
+            <button type="button" className={user.isActive ? "btn-cancel" : "btn-primary-action"} onClick={toggle}>
+              {user.isActive ? "Deactivate" : "Activate"}
+            </button>
+          )}
         </div>
       </header>
+
+      {resetCredential && (
+        <div className="temporary-password-notice" role="status">
+          <strong>Temporary password for {user.email}</strong>
+          <p>{resetCredential}</p>
+          <span>Copy it now. It will not be shown again, and the user must change it at next login.</span>
+          <button type="button" className="action-text-btn" onClick={() => setResetCredential("")}>Dismiss</button>
+        </div>
+      )}
 
       <div className="patient-info-summary-grid">
         <div className="summary-card-clean">

@@ -7,6 +7,7 @@ import {
   normalizeOptionalString,
 } from "../utils/validators.js";
 import { recordAuditLog } from "../utils/audit.js";
+import { assertMonthlyOrderCapacity } from "./plan-limits.js";
 
 const VALID_ORDER_STATUSES = [
   "PENDING",
@@ -402,6 +403,8 @@ async function createTestOrder({ user, data }) {
         data: { orderCounter: { increment: 1 } },
         select: { orderCounter: true },
       });
+
+      await assertMonthlyOrderCapacity(tx, derivedLaboratoryId);
 
       return tx.testOrder.create({
       data: {

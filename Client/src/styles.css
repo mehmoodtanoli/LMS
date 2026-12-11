@@ -1871,7 +1871,7 @@ a {
 
 .xpert-patient-grid {
   display: grid;
-  grid-template-columns: 1.2fr 1fr;
+  grid-template-columns: 1.2fr 1fr 90px;
 }
 
 .xpert-patient-col {
@@ -1883,6 +1883,22 @@ a {
 
 .xpert-patient-col:first-child {
   border-right: 1.5px solid #0c3c6d;
+}
+
+.xpert-patient-col:nth-child(2) {
+  border-right: 1.5px solid #0c3c6d;
+}
+
+.report-verification-qr {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 6px;
+  text-align: center;
+  font-size: 0.62rem;
+  font-weight: 700;
 }
 
 .xpert-info-row {
@@ -2133,6 +2149,145 @@ a {
 @media screen {
   .print-only {
     display: none !important;
+  }
+}
+
+.public-report-page {
+  min-height: 100vh;
+  padding: 32px 16px;
+  background: #f1f5f9;
+}
+
+.public-report-card {
+  width: min(100%, 900px);
+  margin: 0 auto;
+  padding: 28px;
+  border: 1px solid #dbe3ec;
+  border-radius: 12px;
+  background: #ffffff;
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.08);
+}
+
+.public-report-header {
+  padding-bottom: 20px;
+  border-bottom: 1px solid #dbe3ec;
+  text-align: center;
+}
+
+.public-report-header h1 {
+  margin: 4px 0;
+  color: #0c3c6d;
+}
+
+.public-report-eyebrow {
+  color: #64748b;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.public-report-overview {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 14px;
+  padding: 20px 0;
+  border-bottom: 1px solid #dbe3ec;
+}
+
+.public-report-overview div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.public-report-overview span {
+  color: #64748b;
+  font-size: 0.78rem;
+}
+
+.public-report-patient,
+.public-report-tests {
+  padding: 18px 0;
+  border-bottom: 1px solid #dbe3ec;
+}
+
+.public-report-patient h2,
+.public-report-tests h2 {
+  margin: 0 0 12px;
+  color: #0c3c6d;
+  font-size: 1.05rem;
+}
+
+.public-report-patient p {
+  margin: 6px 0;
+}
+
+.public-report-test {
+  margin-top: 16px;
+}
+
+.public-report-test h3 {
+  margin: 0 0 8px;
+  color: #263746;
+  font-size: 0.95rem;
+}
+
+.public-report-result-list {
+  overflow-x: auto;
+}
+
+.public-report-result {
+  display: grid;
+  grid-template-columns: minmax(150px, 1.5fr) repeat(3, minmax(90px, 1fr));
+  gap: 12px;
+  padding: 10px 8px;
+  border-top: 1px solid #e2e8f0;
+  font-size: 0.9rem;
+}
+
+.public-report-result-header {
+  color: #64748b;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.public-report-footer {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding-top: 20px;
+}
+
+@media (max-width: 640px) {
+  .public-report-card {
+    padding: 20px 16px;
+  }
+
+  .xpert-patient-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 78px;
+  }
+
+  .xpert-patient-col {
+    padding: 8px;
+  }
+
+  .xpert-info-lbl {
+    width: 105px;
+    font-size: 0.68rem;
+  }
+
+  .xpert-info-row {
+    font-size: 0.74rem;
+  }
+
+  .report-verification-qr svg {
+    width: 64px;
+    height: 64px;
+  }
+
+  .public-report-result {
+    min-width: 460px;
   }
 }
 
@@ -3257,4 +3412,269 @@ button:disabled {
   font-size: 0.95rem;
   font-weight: 700;
   color: var(--text-primary);
+}
+
+.platform-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.platform-stat-card,
+.subscription-management-panel,
+.announcements-admin-page > .dashboard-panel,
+.announcement-editor {
+  background: #ffffff;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+
+.platform-stat-card {
+  min-height: 120px;
+  padding: 20px;
+}
+
+.platform-stat-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--text-secondary);
+  font-size: 0.82rem;
+}
+
+.platform-stat-label svg {
+  color: var(--accent-primary);
+}
+
+.platform-stat-card strong {
+  display: block;
+  margin-top: 18px;
+  color: var(--text-primary);
+  font-size: 1.65rem;
+  font-weight: 700;
+}
+
+.subscription-tabs {
+  display: flex;
+  gap: 8px;
+}
+
+.subscription-management-panel,
+.announcements-admin-page > .dashboard-panel {
+  padding: 22px;
+  margin: 20px 0;
+}
+
+.subscription-ledger {
+  margin-top: 28px;
+  padding-top: 22px;
+  border-top: 1px solid var(--border-color);
+}
+
+.subscription-payment-form {
+  display: grid;
+  grid-template-columns: minmax(110px, 0.7fr) minmax(135px, 0.9fr) minmax(180px, 1.3fr) minmax(150px, 0.9fr) auto;
+  align-items: end;
+  gap: 14px;
+  margin: 18px 0;
+}
+
+.subscription-payment-form .btn-primary-action {
+  min-height: 40px;
+  margin-bottom: 1px;
+}
+
+.announcement-area {
+  display: grid;
+  gap: 8px;
+  padding: 12px 24px 0;
+  max-width: 1400px;
+  width: 100%;
+  margin: 0 auto;
+  box-sizing: border-box;
+}
+
+.announcement-banner,
+.announcement-card {
+  border: 1px solid var(--border-color);
+  border-left: 4px solid #2563eb;
+  border-radius: var(--radius-md);
+  background: #ffffff;
+  color: var(--text-primary);
+}
+
+.announcement-banner {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 14px;
+}
+
+.announcement-banner-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  font-size: 0.86rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.announcement-banner-copy strong {
+  font-size: 0.92rem;
+}
+
+.announcement-type {
+  color: var(--text-secondary);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.announcement-banner-copy small,
+.announcement-card small {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+
+.announcement-dismiss {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.announcement-dismiss:hover {
+  background: #f1f5f9;
+  border-color: var(--border-color);
+}
+
+.announcement-warning {
+  border-left-color: #d97706;
+  background: #fffbeb;
+}
+
+.announcement-maintenance {
+  border-left-color: #7c3aed;
+  background: #f5f3ff;
+}
+
+.announcement-payment {
+  border-left-color: #dc2626;
+  background: #fef2f2;
+}
+
+.announcement-list {
+  display: grid;
+  gap: 12px;
+}
+
+.announcement-card {
+  padding: 16px 18px;
+  overflow-wrap: anywhere;
+}
+
+.announcement-card-heading,
+.announcement-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.announcement-card h2,
+.announcement-card h3 {
+  margin: 10px 0 6px;
+  color: var(--text-primary);
+  font-size: 1rem;
+}
+
+.announcement-card p {
+  margin: 0 0 10px;
+  color: var(--text-secondary);
+  white-space: pre-wrap;
+}
+
+.announcement-actions {
+  justify-content: flex-start;
+  margin-top: 12px;
+}
+
+.announcement-active-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-primary);
+  font-size: 0.88rem;
+}
+
+.announcement-active-toggle input {
+  width: 16px;
+  height: 16px;
+}
+
+.temporary-password-notice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 7px;
+  margin: 0 0 18px;
+  padding: 14px 16px;
+  border: 1px solid #86efac;
+  border-radius: var(--radius-md);
+  background: #f0fdf4;
+  color: #14532d;
+}
+
+.temporary-password-notice p {
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid #bbf7d0;
+  border-radius: var(--radius-sm);
+  background: #ffffff;
+  font-family: monospace;
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.temporary-password-notice span {
+  font-size: 0.82rem;
+}
+
+@media (max-width: 900px) {
+  .platform-stat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .subscription-payment-form {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .platform-stat-grid,
+  .subscription-payment-form {
+    grid-template-columns: 1fr;
+  }
+  .subscription-management-panel,
+  .announcements-admin-page > .dashboard-panel {
+    padding: 16px;
+  }
+  .announcement-area {
+    padding: 10px 16px 0;
+  }
+  .announcement-banner {
+    padding: 10px;
+  }
 }

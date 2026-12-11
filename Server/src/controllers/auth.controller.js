@@ -74,7 +74,12 @@ const changePassword = async (req, res) => {
 
   return res
     .status(200)
-    .json(new ApiResponse(200, "Password updated successfully.", { message: result.message }));
+    .json(
+      new ApiResponse(200, "Password updated successfully.", {
+        message: result.message,
+        user: result.user,
+      }),
+    );
 };
 
 const logout = async (req, res) => {

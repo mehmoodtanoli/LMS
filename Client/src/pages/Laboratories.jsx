@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { laboratoriesApi } from "../api/resources";
+import { laboratoriesApi, platformApi } from "../api/resources";
 import { apiError } from "../api/client";
 import { Empty, ErrorMessage, Loading, date, roleLabel } from "../components/Common";
 import {
@@ -9,12 +9,15 @@ import {
   Search,
   ArrowLeft,
   Save,
-  Users,
-  CheckCircle2,
-  XCircle,
   Edit,
-  ShieldCheck,
 } from "lucide-react";
+
+const subscriptionPaymentMethods = [
+  ["BANK_TRANSFER", "Bank transfer"],
+  ["JAZZCASH", "JazzCash"],
+  ["EASYPAISA", "Easypaisa"],
+  ["CASH", "Cash"],
+];
 
 export default function Laboratories() {
   const [laboratories, setLaboratories] = useState([]);
@@ -87,7 +90,9 @@ export default function Laboratories() {
                 <th>Laboratory Name</th>
                 <th>Status</th>
                 <th>Users</th>
-                <th>Patients</th>
+                <th>Plan</th>
+                <th>Next due</th>
+                <th>Last activity</th>
                 <th>Created</th>
                 <th style={{ textAlign: "right" }}>Actions</th>
               </tr>
@@ -129,8 +134,11 @@ export default function Laboratories() {
                   {/* Users */}
                   <td className="cell-param-name">{l._count?.users ?? 0}</td>
 
-                  {/* Patients */}
-                  <td className="cell-param-name">{l._count?.patients ?? 0}</td>
+                  <td className="cell-param-name">{l.plan}</td>
+
+                  <td className="cell-created">{date(l.nextDueDate)}</td>
+
+                  <td className="cell-created">{date(l.lastActivityAt)}</td>
 
                   {/* Created */}
                   <td className="cell-created">{date(l.createdAt)}</td>
@@ -144,12 +152,18 @@ export default function Laboratories() {
                       >
                         Edit
                       </Link>
+                      <Link
+                        to={`/admin/laboratories/${l.id}#subscription`}
+                        className="action-text-btn"
+                      >
+                        Manage subscription
+                      </Link>
                       <button
                         type="button"
                         className={l.isActive ? "action-text-btn-danger" : "action-text-btn"}
                         onClick={() => toggle(l)}
                       >
-                        {l.isActive ? "Deactivate" : "Activate"}
+                        {l.isActive ? "Suspend" : "Reactivate"}
                       </button>
                     </div>
                   </td>
@@ -321,16 +335,45 @@ export function LaboratoryForm() {
 export function LaboratoryDetail() {
   const { id } = useParams();
   const [laboratory, setLaboratory] = useState(null);
+  const [payments, setPayments] = useState([]);
+  const [subscriptionForm, setSubscriptionForm] = useState({
+    plan: "LIMITED",
+    subscriptionStartDate: "",
+    nextDueDate: "",
+  });
+  const [paymentForm, setPaymentForm] = useState({
+    amount: "",
+    method: "",
+    note: "",
+    paidAt: "",
+  });
+  const [savingSubscription, setSavingSubscription] = useState(false);
+  const [savingPayment, setSavingPayment] = useState(false);
   const [error, setError] = useState("");
 
-  const load = () => {
-    laboratoriesApi
-      .get(id)
-      .then((r) => setLaboratory(r.data.laboratory))
-      .catch((e) => setError(apiError(e)));
+  const load = async () => {
+    try {
+      const [labResponse, subscriptionResponse] = await Promise.all([
+        laboratoriesApi.get(id),
+        platformApi.getSubscription(id),
+      ]);
+      const lab = labResponse.data.laboratory;
+      setLaboratory(lab);
+      setPayments(subscriptionResponse.data.payments || []);
+      setSubscriptionForm({
+        plan: lab.plan || "LIMITED",
+        subscriptionStartDate: localDate(lab.subscriptionStartDate),
+        nextDueDate: localDate(lab.nextDueDate),
+      });
+      setError("");
+    } catch (e) {
+      setError(apiError(e));
+    }
   };
 
-  useEffect(load, [id]);
+  useEffect(() => {
+    load();
+  }, [id]);
 
   const toggle = async () => {
     try {
@@ -341,13 +384,58 @@ export function LaboratoryDetail() {
     }
   };
 
-  if (error) return <ErrorMessage error={error} />;
+  const saveSubscription = async (event) => {
+    event.preventDefault();
+    setSavingSubscription(true);
+    setError("");
+    try {
+      await platformApi.updateSubscription(id, {
+        plan: subscriptionForm.plan,
+        subscriptionStartDate: subscriptionForm.subscriptionStartDate
+          ? `${subscriptionForm.subscriptionStartDate}T00:00:00.000Z`
+          : undefined,
+        nextDueDate: subscriptionForm.nextDueDate
+          ? `${subscriptionForm.nextDueDate}T00:00:00.000Z`
+          : null,
+      });
+      await load();
+    } catch (e) {
+      setError(apiError(e));
+    } finally {
+      setSavingSubscription(false);
+    }
+  };
+
+  const recordPayment = async (event) => {
+    event.preventDefault();
+    setSavingPayment(true);
+    setError("");
+    try {
+      await platformApi.recordSubscriptionPayment(id, {
+        amount: Number(paymentForm.amount),
+        method: paymentForm.method,
+        note: paymentForm.note,
+        ...(paymentForm.paidAt && {
+          paidAt: `${paymentForm.paidAt}T00:00:00.000Z`,
+        }),
+      });
+      setPaymentForm({ amount: "", method: "", note: "", paidAt: "" });
+      await load();
+    } catch (e) {
+      setError(apiError(e));
+    } finally {
+      setSavingPayment(false);
+    }
+  };
+
+  if (!laboratory && error) return <ErrorMessage error={error} />;
   if (!laboratory) return <Loading text="Loading laboratory…" />;
 
   const users = laboratory.users || [];
 
   return (
     <div className="laboratory-detail-page">
+      <ErrorMessage error={error} />
       <div className="form-page-top">
         <Link to="/admin/laboratories" className="back-nav-link">
           <ArrowLeft size={16} />
@@ -388,10 +476,110 @@ export function LaboratoryDetail() {
             className={laboratory.isActive ? "btn-cancel" : "btn-primary-action"}
             onClick={toggle}
           >
-            {laboratory.isActive ? "Deactivate" : "Activate"}
+            {laboratory.isActive ? "Suspend" : "Reactivate"}
           </button>
         </div>
       </header>
+
+      <section id="subscription" className="dashboard-panel subscription-management-panel">
+        <div className="panel-top-bar">
+          <div>
+            <h2 className="panel-heading">Subscription</h2>
+            <p className="page-subtitle">
+              Started {date(laboratory.subscriptionStartDate)} · Next due {date(laboratory.nextDueDate)}
+            </p>
+          </div>
+        </div>
+        <form className="patient-styled-form" onSubmit={saveSubscription}>
+          <div className="form-row-2col">
+            <div className="form-group-clean">
+              <label htmlFor="lab-plan">Plan</label>
+              <select
+                id="lab-plan"
+                value={subscriptionForm.plan}
+                onChange={(event) => setSubscriptionForm((current) => ({ ...current, plan: event.target.value }))}
+              >
+                <option value="LIMITED">LIMITED</option>
+                <option value="MAX">MAX</option>
+              </select>
+            </div>
+            <div className="form-group-clean">
+              <label htmlFor="subscription-start-date">Subscription start date</label>
+              <input
+                id="subscription-start-date"
+                type="date"
+                value={subscriptionForm.subscriptionStartDate}
+                onChange={(event) => setSubscriptionForm((current) => ({ ...current, subscriptionStartDate: event.target.value }))}
+              />
+            </div>
+          </div>
+          <div className="form-row-2col">
+            <div className="form-group-clean">
+              <label htmlFor="subscription-due-date">Next due date (blank means not scheduled)</label>
+              <input
+                id="subscription-due-date"
+                type="date"
+                value={subscriptionForm.nextDueDate}
+                onChange={(event) => setSubscriptionForm((current) => ({ ...current, nextDueDate: event.target.value }))}
+              />
+            </div>
+          </div>
+          <div className="form-actions-clean">
+            <button type="submit" className="btn-primary-action" disabled={savingSubscription}>
+              {savingSubscription ? "Saving…" : "Save subscription"}
+            </button>
+          </div>
+        </form>
+
+        <div className="subscription-ledger">
+          <h3 className="panel-heading">Payment ledger</h3>
+          <p className="page-subtitle">Entries are permanent and cannot be edited or deleted.</p>
+          <form className="subscription-payment-form" onSubmit={recordPayment}>
+            <div className="form-group-clean">
+              <label htmlFor="payment-amount">Amount (Rs)</label>
+              <input id="payment-amount" type="number" min="0.01" step="0.01" required value={paymentForm.amount} onChange={(event) => setPaymentForm((current) => ({ ...current, amount: event.target.value }))} />
+            </div>
+            <div className="form-group-clean">
+              <label htmlFor="payment-method">Method</label>
+              <select id="payment-method" required value={paymentForm.method} onChange={(event) => setPaymentForm((current) => ({ ...current, method: event.target.value }))}>
+                <option value="">Select a method</option>
+                {subscriptionPaymentMethods.map(([value, label]) => (
+                  <option value={value} key={value}>{label}</option>
+                ))}
+              </select>
+            </div>
+            <div className="form-group-clean">
+              <label htmlFor="payment-note">Note (optional)</label>
+              <input id="payment-note" maxLength={500} value={paymentForm.note} onChange={(event) => setPaymentForm((current) => ({ ...current, note: event.target.value }))} />
+            </div>
+            <div className="form-group-clean">
+              <label htmlFor="payment-date">Paid date (defaults to today)</label>
+              <input id="payment-date" type="date" value={paymentForm.paidAt} onChange={(event) => setPaymentForm((current) => ({ ...current, paidAt: event.target.value }))} />
+            </div>
+            <button type="submit" className="btn-primary-action" disabled={savingPayment}>
+              {savingPayment ? "Recording…" : "Record payment"}
+            </button>
+          </form>
+          {payments.length ? (
+            <div className="table-card">
+              <table className="clean-table">
+                <thead><tr><th>Paid date</th><th>Amount</th><th>Method</th><th>Note</th><th>Recorded by</th></tr></thead>
+                <tbody>
+                  {payments.map((payment) => (
+                    <tr key={payment.id}>
+                      <td>{date(payment.paidAt)}</td>
+                      <td>Rs {Number(payment.amount).toLocaleString()}</td>
+                      <td>{subscriptionPaymentMethods.find(([value]) => value === payment.method)?.[1] || payment.method || "—"}</td>
+                      <td>{payment.note || "—"}</td>
+                      <td>{payment.actor?.email || "—"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : <div className="empty-subtext">No payments recorded.</div>}
+        </div>
+      </section>
 
       {/* Assigned Users Section */}
       <div className="dashboard-panel" style={{ marginTop: "24px" }}>
@@ -443,4 +631,8 @@ export function LaboratoryDetail() {
       </div>
     </div>
   );
+}
+
+function localDate(value) {
+  return value ? new Date(value).toISOString().slice(0, 10) : "";
 }

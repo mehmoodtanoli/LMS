@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import prisma from "../config/prisma.js";
 import ApiError from "../utils/ApiError.js";
 import { hashPassword } from "../utils/password.js";
@@ -8,6 +9,7 @@ import {
   EMAIL_PATTERN,
 } from "../utils/validators.js";
 import { recordAuditLog } from "../utils/audit.js";
+import { assertActiveUserCapacity } from "./plan-limits.js";
 
 const VALID_ROLES = ["SUPERADMIN", "SUPPORT_STAFF", "LAB_ADMIN", "LAB_TECH"];
 const PRIVILEGED_ROLES = ["SUPERADMIN", "LAB_ADMIN"];
@@ -17,6 +19,7 @@ const userSelect = {
   email: true,
   role: true,
   isActive: true,
+  mustChangePassword: true,
   laboratoryId: true,
   laboratory: { select: { id: true, name: true, isActive: true } },
   createdAt: true,
@@ -170,26 +173,37 @@ async function createUser({ actor, data }) {
 
   const passwordHash = await hashPassword(data.password);
 
-  const user = await prisma.user.create({
-    data: {
-      email,
-      passwordHash,
-      role,
-      laboratoryId: validatedLabId,
-    },
-    select: userSelect,
-  });
+  try {
+    return await prisma.$transaction(async (tx) => {
+      if (validatedLabId && (role === "LAB_ADMIN" || role === "LAB_TECH")) {
+        await assertActiveUserCapacity(tx, validatedLabId);
+      }
 
-  await recordAuditLog({
-    laboratoryId: validatedLabId,
-    userId: actor?.id,
-    action: "USER_CREATED",
-    entity: "User",
-    entityId: user.id,
-    details: { email, role },
-  });
+      const user = await tx.user.create({
+        data: {
+          email,
+          passwordHash,
+          role,
+          laboratoryId: validatedLabId,
+        },
+        select: userSelect,
+      });
 
-  return user;
+      await recordAuditLog({
+        laboratoryId: validatedLabId,
+        userId: actor?.id,
+        action: "USER_CREATED",
+        entity: "User",
+        entityId: user.id,
+        details: { email, role },
+        db: tx,
+      });
+
+      return user;
+    });
+  } catch (error) {
+    handlePrismaError(error);
+  }
 }
 
 async function listUsers({ actor, query }) {
@@ -312,6 +326,13 @@ async function updateUser({ actor, userId, data }) {
   }
 
   if (data.password !== undefined && data.password !== "") {
+    if (actor.role === "SUPERADMIN") {
+      throw new ApiError(
+        400,
+        "Use the password reset action to issue a temporary password."
+      );
+    }
+
     if (String(data.password).length < 8) {
       throw new ApiError(400, "Password must be at least 8 characters long.", {
         field: "password",
@@ -364,22 +385,38 @@ async function updateUser({ actor, userId, data }) {
   }
 
   try {
-    const updated = await prisma.user.update({
-      where: { id: userId },
-      data: updateData,
-      select: userSelect,
-    });
+    return await prisma.$transaction(async (tx) => {
+      const nextLaboratoryId = updateData.laboratoryId ?? existingUser.laboratoryId;
+      const nextRole = updateData.role ?? existingUser.role;
+      if (
+        existingUser.isActive &&
+        nextLaboratoryId &&
+        (nextRole === "LAB_ADMIN" || nextRole === "LAB_TECH") &&
+        nextLaboratoryId !== existingUser.laboratoryId
+      ) {
+        await assertActiveUserCapacity(tx, nextLaboratoryId, {
+          excludeUserId: existingUser.id,
+        });
+      }
 
-    await recordAuditLog({
-      laboratoryId: updated.laboratoryId,
-      userId: actor?.id,
-      action: "USER_UPDATED",
-      entity: "User",
-      entityId: userId,
-      details: { email: updated.email, role: updated.role },
-    });
+      const updated = await tx.user.update({
+        where: { id: userId },
+        data: updateData,
+        select: userSelect,
+      });
 
-    return updated;
+      await recordAuditLog({
+        laboratoryId: updated.laboratoryId,
+        userId: actor?.id,
+        action: "USER_UPDATED",
+        entity: "User",
+        entityId: userId,
+        details: { email: updated.email, role: updated.role },
+        db: tx,
+      });
+
+      return updated;
+    });
   } catch (error) {
     handlePrismaError(error);
   }
@@ -407,22 +444,45 @@ async function setUserStatus({ actor, userId, isActive }) {
       throw new ApiError(404, "User not found.");
     }
 
+    if (!isActive && actor.role === "SUPERADMIN" && target.role === "SUPERADMIN") {
+      throw new ApiError(409, "SUPERADMIN accounts cannot be disabled by a SUPERADMIN.");
+    }
+
     if (!isActive) {
       await assertNotRemovingLastSuperadmin({ actor, target, deactivating: true });
     }
 
-    const updated = await prisma.user.update({
-      where: { id: target.id },
-      data: { isActive },
-      select: userSelect,
-    });
+    const updated = await prisma.$transaction(async (tx) => {
+      const targetUser = await tx.user.findUnique({
+        where: { id: target.id },
+        select: { id: true, laboratoryId: true, role: true, isActive: true },
+      });
 
-    await recordAuditLog({
-      laboratoryId: updated.laboratoryId,
-      userId: actor?.id,
-      action: isActive ? "USER_ACTIVATED" : "USER_DEACTIVATED",
-      entity: "User",
-      entityId: userId,
+      if (
+        isActive &&
+        !targetUser.isActive &&
+        targetUser.laboratoryId &&
+        (targetUser.role === "LAB_ADMIN" || targetUser.role === "LAB_TECH")
+      ) {
+        await assertActiveUserCapacity(tx, targetUser.laboratoryId);
+      }
+
+      const activeUser = await tx.user.update({
+        where: { id: target.id },
+        data: { isActive },
+        select: userSelect,
+      });
+
+      await recordAuditLog({
+        laboratoryId: activeUser.laboratoryId,
+        userId: actor?.id,
+        action: isActive ? "USER_ACTIVATED" : "USER_DEACTIVATED",
+        entity: "User",
+        entityId: userId,
+        db: tx,
+      });
+
+      return activeUser;
     });
 
     return updated;
@@ -431,4 +491,55 @@ async function setUserStatus({ actor, userId, isActive }) {
   }
 }
 
-export { createUser, listUsers, getUserById, updateUser, setUserStatus };
+async function resetUserPassword({ actor, userId, now = new Date() }) {
+  if (actor?.role !== "SUPERADMIN") {
+    throw new ApiError(403, "Only SUPERADMIN users can reset passwords.");
+  }
+  assertUuid(userId, "id");
+
+  const target = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { id: true, email: true, role: true, laboratoryId: true },
+  });
+  if (!target) {
+    throw new ApiError(404, "User not found.");
+  }
+  if (target.id === actor.id || target.role === "SUPERADMIN") {
+    throw new ApiError(409, "SUPERADMIN accounts cannot be reset by a SUPERADMIN.");
+  }
+
+  const temporaryPassword = `${randomBytes(18).toString("base64url")}aA1!`;
+  const passwordHash = await hashPassword(temporaryPassword);
+  const passwordChangedAt = new Date(Math.floor(now.getTime() / 1000) * 1000);
+
+  const user = await prisma.$transaction(async (tx) => {
+    const updated = await tx.user.update({
+      where: { id: target.id },
+      data: { passwordHash, passwordChangedAt, mustChangePassword: true },
+      select: userSelect,
+    });
+
+    await recordAuditLog({
+      laboratoryId: updated.laboratoryId,
+      userId: actor.id,
+      action: "USER_PASSWORD_RESET",
+      entity: "User",
+      entityId: updated.id,
+      details: { email: updated.email, mustChangePassword: true },
+      db: tx,
+    });
+
+    return updated;
+  });
+
+  return { user, temporaryPassword };
+}
+
+export {
+  createUser,
+  listUsers,
+  getUserById,
+  updateUser,
+  setUserStatus,
+  resetUserPassword,
+};

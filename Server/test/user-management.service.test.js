@@ -120,11 +120,21 @@ test("LAB_ADMIN can create a LAB_TECH only in their assigned laboratory", async 
     userFindUnique: prisma.user.findUnique,
     userCreate: prisma.user.create,
     auditCreate: prisma.auditLog.create,
+    transaction: prisma.$transaction,
   };
   prisma.laboratory.findUnique = async ({ where }) => ({ id: where.id });
   prisma.user.findUnique = async () => null;
   prisma.user.create = async ({ data }) => selectedUser(userA, data.laboratoryId, data.role);
   prisma.auditLog.create = async () => ({});
+  prisma.$transaction = async (callback) => callback({
+    $queryRaw: async () => [],
+    laboratory: { findUnique: async ({ where }) => ({ id: where.id, plan: "MAX" }) },
+    user: {
+      count: async () => 0,
+      create: (args) => prisma.user.create(args),
+    },
+    auditLog: { create: (args) => prisma.auditLog.create(args) },
+  });
 
   try {
     const result = await createUser({
@@ -143,6 +153,7 @@ test("LAB_ADMIN can create a LAB_TECH only in their assigned laboratory", async 
     prisma.user.findUnique = originals.userFindUnique;
     prisma.user.create = originals.userCreate;
     prisma.auditLog.create = originals.auditCreate;
+    prisma.$transaction = originals.transaction;
   }
 });
 
@@ -250,7 +261,7 @@ test("LAB_TECH cannot access user management", async () => {
   );
 });
 
-test("SUPERADMIN cannot deactivate self or the last active SUPERADMIN", async () => {
+test("SUPERADMIN cannot disable self or another SUPERADMIN", async () => {
   const originals = { findFirst: prisma.user.findFirst, count: prisma.user.count, update: prisma.user.update };
   const otherSuper = "00000000-0000-0000-0000-000000000021";
   prisma.user.update = async () => {
@@ -261,14 +272,13 @@ test("SUPERADMIN cannot deactivate self or the last active SUPERADMIN", async ()
     prisma.user.findFirst = async () => ({ id: superadmin.id, role: "SUPERADMIN" });
     await assert.rejects(
       setUserStatus({ actor: superadmin, userId: superadmin.id, isActive: false }),
-      /own account/
+      /SUPERADMIN accounts cannot be disabled/
     );
 
     prisma.user.findFirst = async () => ({ id: otherSuper, role: "SUPERADMIN" });
-    prisma.user.count = async () => 0;
     await assert.rejects(
       setUserStatus({ actor: superadmin, userId: otherSuper, isActive: false }),
-      /At least one active SUPERADMIN/
+      /SUPERADMIN accounts cannot be disabled/
     );
   } finally {
     Object.assign(prisma.user, originals);

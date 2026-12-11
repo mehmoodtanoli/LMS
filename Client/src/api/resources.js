@@ -51,6 +51,10 @@ export const resultsApi = {
 export const reportsApi = { ...resource("/reports") };
 delete reportsApi.update;
 
+export const publicReportsApi = {
+  verify: (token) => client.get(`/public/reports/${encodeURIComponent(token)}`),
+};
+
 export const paymentsApi = {
   ...resource("/payments"),
   billing: (orderId) => client.get(`/payments/order/${orderId}/billing`),
@@ -66,6 +70,7 @@ const adminResource = (path) => ({
 
 export const laboratoriesApi = { ...adminResource("/admin/laboratories") };
 delete laboratoriesApi.remove;
+laboratoriesApi.onboard = (data) => client.post("/admin/laboratories/onboard", data);
 
 export const laboratorySettingsApi = {
   get: () => client.get("/laboratory-settings"),
@@ -74,10 +79,35 @@ export const laboratorySettingsApi = {
 
 export const adminUsersApi = { ...adminResource("/admin/users") };
 delete adminUsersApi.remove;
+adminUsersApi.resetPassword = (id) =>
+  client.post(`/admin/users/${id}/password-reset`);
 
 export const adminDashboardApi = {
   summary: () => client.get("/admin/dashboard"),
   dues: () => client.get("/admin/dashboard/dues"),
+};
+
+export const platformApi = {
+  dashboard: () => client.get("/admin/platform/dashboard"),
+  dueSubscriptions: (status) =>
+    client.get("/admin/subscriptions", { params: { status } }),
+  getSubscription: (laboratoryId) =>
+    client.get(`/admin/laboratories/${laboratoryId}/subscription`),
+  updateSubscription: (laboratoryId, data) =>
+    client.patch(`/admin/laboratories/${laboratoryId}/subscription`, data),
+  recordSubscriptionPayment: (laboratoryId, data) =>
+    client.post(`/admin/laboratories/${laboratoryId}/subscription/payments`, data),
+};
+
+export const adminAnnouncementsApi = {
+  ...resource("/admin/announcements"),
+  listAll: listAll("/admin/announcements"),
+};
+
+export const announcementsApi = {
+  active: () => client.get("/announcements/active"),
+  past: (params) => client.get("/announcements/past", { params }),
+  dismiss: (id) => client.post(`/announcements/${id}/dismiss`),
 };
 
 export const supportApi = {

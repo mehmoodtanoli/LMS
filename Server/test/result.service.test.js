@@ -87,6 +87,7 @@ test("result update preserves a valid forward transition", async () => {
 
 function fakeReportTx(latestReport) {
   const calls = { created: null, superseded: null, orderStatus: null };
+  const operations = [];
   const tx = {
     $queryRaw: async () => [],
     testOrder: {
@@ -107,17 +108,31 @@ function fakeReportTx(latestReport) {
     },
     report: {
       findFirst: async () => latestReport,
-      update: async ({ data }) => { calls.superseded = data.status; },
-      create: async ({ data }) => { calls.created = data; return { id: "r2", ...data }; },
+      update: async ({ data }) => {
+        calls.superseded = data.status;
+        calls.supersededData = data;
+        operations.push("supersede");
+      },
+      create: async ({ data }) => {
+        calls.created = data;
+        operations.push("create");
+        return { id: "r2", ...data };
+      },
     },
     laboratory: { update: async () => ({ reportCounter: 9 }) },
     auditLog: { create: async () => ({}) },
   };
-  return { tx, calls };
+  return { tx, calls, operations };
 }
 
 test("amending a result issues a new AMENDED report version", async () => {
-  const { tx, calls } = fakeReportTx({ id: "r1", version: 1, status: "FINAL", reportNumber: 4 });
+  const { tx, calls, operations } = fakeReportTx({
+    id: "r1",
+    version: 1,
+    status: "FINAL",
+    reportNumber: 4,
+    verificationToken: "a".repeat(64),
+  });
   const { ensureFinalReportForOrder } = await import("../src/services/result.service.js");
 
   await ensureFinalReportForOrder(tx, { id: "u1", role: "LAB_ADMIN" }, "order-1", { amended: true });
@@ -126,6 +141,9 @@ test("amending a result issues a new AMENDED report version", async () => {
   assert.equal(calls.created.status, "AMENDED");
   assert.equal(calls.created.version, 2);
   assert.equal(calls.created.reportNumber, 4);
+  assert.equal(calls.supersededData.verificationToken, null);
+  assert.equal(calls.created.verificationToken, "a".repeat(64));
+  assert.deepEqual(operations, ["supersede", "create"]);
   assert.equal(calls.orderStatus, "COMPLETED");
 });
 
@@ -138,6 +156,20 @@ test("finalizing again without amendment keeps the issued report", async () => {
 
   assert.equal(report, latest);
   assert.equal(calls.created, null);
+});
+
+test("automatic first issuance creates a verification token", async () => {
+  const { tx, calls } = fakeReportTx(null);
+  const { ensureFinalReportForOrder } = await import("../src/services/result.service.js");
+
+  await ensureFinalReportForOrder(
+    tx,
+    { id: "u1", role: "LAB_ADMIN" },
+    "order-1",
+  );
+
+  assert.equal(calls.created.status, "FINAL");
+  assert.match(calls.created.verificationToken, /^[a-f\d]{64}$/);
 });
 
 test("numeric parameters reject text, text parameters accept it", async () => {

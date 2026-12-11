@@ -5,6 +5,7 @@ import {
   getUserById,
   updateUser,
   setUserStatus,
+  resetUserPassword,
 } from "../services/user.service.js";
 
 const create = async (req, res) => {
@@ -66,4 +67,14 @@ const setStatus = async (req, res) => {
   return res.status(200).json(response);
 };
 
-export { create, list, getById, update, setStatus };
+const resetPassword = async (req, res) => {
+  const result = await resetUserPassword({
+    actor: req.user,
+    userId: req.params.id,
+  });
+  return res.status(200).json(
+    new ApiResponse(200, "Password reset successfully.", result),
+  );
+};
+
+export { create, list, getById, update, setStatus, resetPassword };

@@ -3,8 +3,9 @@ import ApiError from "../utils/ApiError.js";
 import { hashPassword } from "../utils/password.js";
 import { recordAuditLog } from "../utils/audit.js";
 import { EMAIL_PATTERN } from "../utils/validators.js";
+import { assertActiveUserCapacity } from "./plan-limits.js";
 
-const ONBOARDING_ROLES = ["SUPERADMIN", "SUPPORT_STAFF"];
+const ONBOARDING_ROLES = ["SUPERADMIN"];
 
 const LAB_TEXT_LIMITS = {
   name: 255,
@@ -184,6 +185,8 @@ export async function registerLaboratoryWithAdmin({ actor, data }) {
         data: lab,
         select: laboratorySelect,
       });
+
+      await assertActiveUserCapacity(tx, laboratory.id);
 
       const admin = await tx.user.create({
         data: {
