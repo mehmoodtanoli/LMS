@@ -64,7 +64,7 @@ export default function SupportTickets() {
         <div>
           <h1 className="page-title">My Support Tickets</h1>
           <p className="page-subtitle">
-            Requests from your laboratory and the replies from the LMS Support
+            Requests from your laboratory and the replies from the Natija Support
             Team
           </p>
         </div>
@@ -211,7 +211,7 @@ export function SupportTicketView() {
                 />
                 {ticket.replyCount === 0 && (
                   <p className="field-hint" style={{ marginTop: "12px" }}>
-                    No reply yet. The LMS Support Team will respond here.
+                    No reply yet. The Natija Support Team will respond here.
                   </p>
                 )}
               </div>

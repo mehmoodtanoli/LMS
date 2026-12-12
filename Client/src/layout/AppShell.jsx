@@ -1,4 +1,5 @@
 import { roleLabel } from "../components/Common";
+import { NatijaLogo } from "../components/NatijaLogo";
 import { useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
@@ -98,7 +99,6 @@ export default function AppShell() {
     .toUpperCase();
   const laboratory =
     user?.role === "SUPERADMIN" ? null : user?.laboratory || null;
-  const laboratoryLogo = laboratory?.logo || laboratory?.logoUrl;
   const laboratoryAddress = laboratory?.address;
   const laboratoryContact = laboratory?.phone || laboratory?.contactNumber;
   const laboratoryEmail = laboratory?.email || laboratory?.contactEmail;
@@ -117,9 +117,8 @@ export default function AppShell() {
         >
           {mobileNavOpen ? <X size={20} /> : <Menu size={20} />}
         </button>
-        <span className="mobile-topbar-title">
-          {laboratory?.name || "Laboratory Management System"}
-        </span>
+        <NatijaLogo size={26} onDark />
+        {laboratory?.name && <span className="mobile-topbar-title">{laboratory.name}</span>}
       </header>
 
       <div
@@ -135,23 +134,8 @@ export default function AppShell() {
       >
         {/* Brand Header */}
         <div className="brand">
-          <div className="brand-icon-box" style={{ background: "#0e2c4d", border: "1px solid rgba(56, 189, 248, 0.25)" }}>
-            {laboratoryLogo ? (
-              <img
-                src={laboratoryLogo}
-                alt=""
-                style={{ width: "24px", height: "24px", objectFit: "contain" }}
-              />
-            ) : (
-              <Activity size={24} color="#38bdf8" />
-            )}
-          </div>
-          <div className="brand-text">
-            <span className="brand-title">
-              {laboratory?.name || "Laboratory Management System"}
-            </span>
-            <span className="brand-subtitle">Simplifying Laboratory Management</span>
-          </div>
+          <NatijaLogo size={36} onDark animated />
+          {laboratory?.name && <span className="brand-lab">{laboratory.name}</span>}
         </div>
 
         {/* Primary Navigation */}

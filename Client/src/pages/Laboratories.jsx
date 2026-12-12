@@ -248,7 +248,7 @@ export function LaboratoryForm() {
             </label>
             <input
               required
-              placeholder="e.g. Xpert Clinical Laboratory - Abbottabad"
+              placeholder="e.g. City Diagnostic Laboratory - Abbottabad"
               value={form.name}
               onChange={(e) => setForm({ ...form, name: e.target.value })}
             />

@@ -3724,3 +3724,145 @@ button:disabled {
     display: none;
   }
 }
+
+/* ===== Natija brand (logo, intro animation, loader) ===== */
+.natija-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--natija-size, 40px) * 0.2);
+  color: #0f1b2d;
+  line-height: 1;
+}
+.natija-logo--dark {
+  color: #ffffff;
+}
+.natija-mark {
+  flex-shrink: 0;
+  overflow: visible;
+}
+.natija-wordmark {
+  font-family: "Manrope", var(--font-family);
+  font-weight: 800;
+  font-size: calc(var(--natija-size, 40px) * 0.78);
+  letter-spacing: -0.03em;
+  transform: translateY(-0.06em);
+}
+.natija-drop {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+
+/* Intro: the noon draws, the word slides out beside it, then the dot drops in and bounces. */
+.natija-mark--intro .natija-noon {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: natija-draw 0.55s cubic-bezier(0.65, 0, 0.35, 1) 0.1s forwards;
+}
+.natija-mark--intro .natija-drop {
+  opacity: 0;
+  animation: natija-drop-in 0.85s 1s forwards;
+}
+.natija-logo--intro .natija-wordmark {
+  opacity: 0;
+  clip-path: inset(-0.3em 100% -0.3em -0.1em);
+  animation: natija-word-in 0.5s cubic-bezier(0.22, 1, 0.36, 1) 0.5s forwards;
+}
+
+/* Loader: the noon stays, the dot keeps bouncing on it. */
+.natija-mark--loop .natija-drop {
+  animation: natija-bounce 0.9s infinite;
+}
+
+@keyframes natija-draw {
+  to { stroke-dashoffset: 0; }
+}
+@keyframes natija-word-in {
+  from { opacity: 0; clip-path: inset(-0.3em 100% -0.3em -0.1em); transform: translate(-8px, -0.06em); }
+  to { opacity: 1; clip-path: inset(-0.3em -0.1em -0.3em -0.1em); transform: translate(0, -0.06em); }
+}
+@keyframes natija-drop-in {
+  0% { opacity: 0; transform: translateY(-38px); animation-timing-function: cubic-bezier(0.55, 0, 1, 0.45); }
+  12% { opacity: 1; }
+  42% { transform: translateY(0) scale(1.2, 0.8); animation-timing-function: cubic-bezier(0, 0.55, 0.45, 1); }
+  62% { opacity: 1; transform: translateY(-10px) scale(0.94, 1.06); animation-timing-function: cubic-bezier(0.55, 0, 1, 0.45); }
+  78% { transform: translateY(0) scale(1.08, 0.92); animation-timing-function: cubic-bezier(0, 0.55, 0.45, 1); }
+  89% { transform: translateY(-3px) scale(1); animation-timing-function: cubic-bezier(0.55, 0, 1, 0.45); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes natija-bounce {
+  0%, 100% { transform: translateY(0) scale(1.18, 0.82); animation-timing-function: cubic-bezier(0, 0.55, 0.45, 1); }
+  12% { transform: translateY(-2px) scale(1); }
+  50% { transform: translateY(-15px) scale(0.95, 1.05); animation-timing-function: cubic-bezier(0.55, 0, 1, 0.45); }
+}
+
+.natija-loader {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  min-height: 240px;
+  padding: 40px 20px;
+  color: var(--text-secondary);
+}
+.natija-loader--page {
+  min-height: 100vh;
+}
+.natija-loader-text {
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .natija-mark--intro .natija-noon,
+  .natija-mark--intro .natija-drop,
+  .natija-logo--intro .natija-wordmark {
+    animation: none;
+    opacity: 1;
+    stroke-dashoffset: 0;
+    clip-path: none;
+  }
+  .natija-mark--loop .natija-drop {
+    animation-duration: 2.4s;
+  }
+}
+
+/* Sidebar and top bar placement */
+.sidebar .brand {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 20px 20px 16px;
+}
+.brand-lab {
+  max-width: 100%;
+  color: #93c5fd;
+  font-size: 0.74rem;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.login-brand-header {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 20px;
+}
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .sidebar .brand {
+    align-items: center;
+    padding: 18px 0 14px;
+  }
+  .sidebar .natija-wordmark,
+  .sidebar .brand-lab {
+    display: none;
+  }
+}
+@media (max-width: 1023px) {
+  .mobile-topbar .mobile-topbar-title {
+    padding-left: 10px;
+    border-left: 1px solid rgba(255, 255, 255, 0.2);
+    color: #cbd5e1;
+    font-weight: 500;
+  }
+}
