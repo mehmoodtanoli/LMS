@@ -1,4 +1,5 @@
 import { roleLabel } from "../components/Common";
+import { NatijaLogo } from "../components/NatijaLogo";
 import { useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
@@ -62,6 +63,29 @@ export default function AppShell() {
     };
   }, [mobileNavOpen]);
 
+  // Give every table cell its column name (data-label) so that, on small
+  // screens, CSS can show each row as a card of "label: value" lines.
+  useEffect(() => {
+    const root = document.querySelector(".workspace-content");
+    if (!root) return undefined;
+    const label = () => {
+      root.querySelectorAll("table.clean-table, table.rx-table").forEach((table) => {
+        const heads = [...table.querySelectorAll("thead th")].map((th) => th.textContent.trim());
+        if (!heads.length) return;
+        table.querySelectorAll("tbody tr").forEach((row) => {
+          [...row.children].forEach((cell, i) => {
+            if (cell.colSpan > 1) cell.dataset.label = "";
+            else if (cell.dataset.label !== heads[i]) cell.dataset.label = heads[i] ?? "";
+          });
+        });
+      });
+    };
+    label();
+    const observer = new MutationObserver(label);
+    observer.observe(root, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, []);
+
   const userDisplayName = user?.name || user?.email?.split("@")[0] || "Staff Member";
   const userInitials = (userDisplayName || "US")
     .split(" ")
@@ -71,23 +95,27 @@ export default function AppShell() {
     .toUpperCase();
   const laboratory =
     user?.role === "SUPERADMIN" ? null : user?.laboratory || null;
-  const laboratoryLogo = laboratory?.logo || laboratory?.logoUrl;
   const laboratoryAddress = laboratory?.address;
   const laboratoryContact = laboratory?.phone || laboratory?.contactNumber;
   const laboratoryEmail = laboratory?.email || laboratory?.contactEmail;
 
   return (
     <div className={`app-shell ${mobileNavOpen ? "mobile-nav-open" : ""}`}>
-      <button
-        type="button"
-        className="mobile-nav-trigger"
-        aria-label={mobileNavOpen ? "Close navigation menu" : "Open navigation menu"}
-        aria-expanded={mobileNavOpen}
-        aria-controls="app-sidebar"
-        onClick={() => setMobileNavOpen((open) => !open)}
-      >
-        {mobileNavOpen ? <X size={20} /> : <Menu size={20} />}
-      </button>
+      {/* Top bar for tablets and phones (hidden on desktop). */}
+      <header className="mobile-topbar">
+        <button
+          type="button"
+          className="mobile-nav-trigger"
+          aria-label={mobileNavOpen ? "Close navigation menu" : "Open navigation menu"}
+          aria-expanded={mobileNavOpen}
+          aria-controls="app-sidebar"
+          onClick={() => setMobileNavOpen((open) => !open)}
+        >
+          {mobileNavOpen ? <X size={20} /> : <Menu size={20} />}
+        </button>
+        <NatijaLogo size={26} onDark />
+        {laboratory?.name && <span className="mobile-topbar-title">{laboratory.name}</span>}
+      </header>
 
       <div
         className={`sidebar-backdrop ${mobileNavOpen ? "open" : ""}`}
@@ -102,23 +130,8 @@ export default function AppShell() {
       >
         {/* Brand Header */}
         <div className="brand">
-          <div className="brand-icon-box" style={{ background: "#0e2c4d", border: "1px solid rgba(56, 189, 248, 0.25)" }}>
-            {laboratoryLogo ? (
-              <img
-                src={laboratoryLogo}
-                alt=""
-                style={{ width: "24px", height: "24px", objectFit: "contain" }}
-              />
-            ) : (
-              <Activity size={24} color="#38bdf8" />
-            )}
-          </div>
-          <div className="brand-text">
-            <span className="brand-title">
-              {laboratory?.name || "Laboratory Management System"}
-            </span>
-            <span className="brand-subtitle">Simplifying Laboratory Management</span>
-          </div>
+          <NatijaLogo size={36} onDark animated />
+          {laboratory?.name && <span className="brand-lab">{laboratory.name}</span>}
         </div>
 
         {/* Primary Navigation */}
@@ -138,6 +151,7 @@ export default function AppShell() {
                 key={to}
                 className={({ isActive }) => `nav-item ${isActive ? "active" : ""}`}
                 onClick={closeMobileNav}
+                title={label}
               >
                 <Icon size={18} className="nav-icon" />
                 <span>{label}</span>
@@ -152,6 +166,7 @@ export default function AppShell() {
                   to="/admin/laboratories"
                   className={({ isActive }) => `nav-item ${isActive ? "active" : ""}`}
                   onClick={closeMobileNav}
+                  title="Laboratories"
                 >
                   <Activity size={18} className="nav-icon" />
                   <span>Laboratories</span>
@@ -162,6 +177,7 @@ export default function AppShell() {
                   <NavLink
                     to="/admin/subscriptions"
                     className={({ isActive }) => `nav-item ${isActive ? "active" : ""}`}
+                    title="Subscriptions"
                     onClick={closeMobileNav}
                   >
                     <CreditCard size={18} className="nav-icon" />
@@ -170,6 +186,7 @@ export default function AppShell() {
                   <NavLink
                     to="/admin/announcements"
                     className={({ isActive }) => `nav-item ${isActive ? "active" : ""}`}
+                    title="Announcements"
                     onClick={closeMobileNav}
                   >
                     <Megaphone size={18} className="nav-icon" />
@@ -181,6 +198,7 @@ export default function AppShell() {
                 to="/admin/users"
                 className={({ isActive }) => `nav-item ${isActive ? "active" : ""}`}
                 onClick={closeMobileNav}
+                title="Users"
               >
                 <Users size={18} className="nav-icon" />
                 <span>Users</span>
@@ -189,6 +207,7 @@ export default function AppShell() {
                 to="/admin/tests"
                 className={({ isActive }) => `nav-item ${isActive ? "active" : ""}`}
                 onClick={closeMobileNav}
+                title="Tests Catalog"
               >
                 <TestTube2 size={18} className="nav-icon" />
                 <span>Tests Catalog</span>
@@ -200,6 +219,7 @@ export default function AppShell() {
               to="/settings"
               className={({ isActive }) => `nav-item ${isActive ? "active" : ""}`}
               onClick={closeMobileNav}
+              title="Settings"
             >
               <Settings size={18} className="nav-icon" />
               <span>Settings</span>
@@ -209,6 +229,7 @@ export default function AppShell() {
             <NavLink
               to="/announcements/past"
               className={({ isActive }) => `nav-item ${isActive ? "active" : ""}`}
+              title="Past notices"
               onClick={closeMobileNav}
             >
               <Megaphone size={18} className="nav-icon" />
@@ -220,6 +241,7 @@ export default function AppShell() {
             to="/support"
             className={({ isActive }) => `nav-item ${isActive ? "active" : ""}`}
             onClick={closeMobileNav}
+            title="Support"
           >
             <LifeBuoy size={18} className="nav-icon" />
             <span>

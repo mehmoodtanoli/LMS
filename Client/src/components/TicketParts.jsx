@@ -94,12 +94,12 @@ export function Pager({ meta, onPage }) {
   );
 }
 
-// Staff see who replied; lab users only ever receive the string "LMS Support Team".
+// Staff see who replied; lab users only ever receive the string "Natija Support Team".
 const authorLabel = (author) => {
   if (typeof author === "string") return author;
   if (author?.displayName) return author.displayName;
   if (author?.email) return `${author.email} · ${roleLabel(author.role)}`;
-  return "LMS Support Team";
+  return "Natija Support Team";
 };
 
 export function TicketThread({ ticket, requester }) {

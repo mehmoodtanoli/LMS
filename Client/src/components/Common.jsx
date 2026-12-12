@@ -1,5 +1,7 @@
-export function Loading({ text = "Loading…" }) {
-  return <div className="state">{text}</div>;
+import { NatijaLoader } from "./NatijaLogo";
+
+export function Loading({ text = "Loading…", fullPage = false }) {
+  return <NatijaLoader text={text} fullPage={fullPage} />;
 }
 
 export function ErrorMessage({ error }) {
