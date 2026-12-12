@@ -3413,3 +3413,314 @@ button:disabled {
   font-weight: 700;
   color: var(--text-primary);
 }
+/* ==========================================================================
+   Responsive layout pass (2026-12): same colors, layout that holds from
+   390px phones to 1920px monitors.
+   ========================================================================== */
+
+/* Content: centered, fluid gutters, no lopsided empty space on wide screens. */
+.workspace-content {
+  max-width: 1600px;
+  margin: 0 auto;
+  padding: clamp(16px, 2.2vw, 32px);
+}
+
+/* Even stat-card grids at every width (no 2 + 3 full-width stacking). */
+.metrics-row-top,
+.metrics-row-bottom {
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+}
+
+/* Page header: title and main action wrap cleanly instead of colliding. */
+.page-header-simple {
+  flex-wrap: wrap;
+  gap: 12px 16px;
+}
+
+/* Tables wider than their card: soft shadows show there is more to scroll. */
+.table-card {
+  background:
+    linear-gradient(to right, #ffffff 30%, rgba(255, 255, 255, 0)) left / 40px 100% no-repeat local,
+    linear-gradient(to left, #ffffff 30%, rgba(255, 255, 255, 0)) right / 40px 100% no-repeat local,
+    radial-gradient(farthest-side at 0 50%, rgba(15, 23, 42, 0.14), transparent) left / 14px 100% no-repeat scroll,
+    radial-gradient(farthest-side at 100% 50%, rgba(15, 23, 42, 0.14), transparent) right / 14px 100% no-repeat scroll,
+    #ffffff;
+}
+/* Test code chips sit side by side and wrap only when the row is full. */
+.test-badge-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-width: 96px;
+}
+.cell-doctor {
+  white-space: nowrap;
+}
+/* Dashboard panels must be allowed to shrink, or they push the page sideways. */
+.dashboard-split-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.dashboard-split-grid > * {
+  min-width: 0;
+}
+@media (max-width: 1024px) {
+  .dashboard-split-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 1440px) {
+  .clean-table th,
+  .clean-table td {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+}
+
+/* 1024-1279px: the sidebar becomes a slim icon rail (labels as tooltips). */
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .sidebar {
+    width: 76px;
+    flex-basis: 76px;
+  }
+  .brand {
+    justify-content: center;
+    padding-left: 0;
+    padding-right: 0;
+  }
+  .brand-text,
+  .nav-item > span,
+  .nav-group-title,
+  .sidebar-address,
+  .user-details {
+    display: none;
+  }
+  .sidebar-nav {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+  .nav-item {
+    justify-content: center;
+    padding: 11px 0;
+  }
+  .nav-group {
+    border-top: 1px solid var(--sidebar-border);
+    padding-top: 8px;
+  }
+  .sidebar-footer {
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+  .sidebar-user {
+    flex-direction: column;
+    gap: 8px;
+    justify-content: center;
+  }
+}
+
+/* Below 1024px: sticky top bar with the menu button; sidebar slides in. */
+.mobile-topbar {
+  display: none;
+}
+@media (max-width: 1023px) {
+  .app-shell {
+    flex-direction: column;
+    height: auto;
+    min-height: 100dvh;
+    overflow: visible;
+  }
+  .mobile-topbar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    height: 56px;
+    padding: 0 12px;
+    background: var(--sidebar-bg);
+    color: #ffffff;
+    box-shadow: var(--shadow-sm);
+  }
+  .mobile-topbar-title {
+    font-weight: 600;
+    font-size: 0.95rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .mobile-nav-trigger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    position: static;
+    width: 40px;
+    height: 40px;
+    flex-shrink: 0;
+    border-radius: var(--radius-md);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    background: transparent;
+    color: #ffffff;
+    box-shadow: none;
+    cursor: pointer;
+  }
+  .sidebar-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.35);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease;
+    z-index: 45;
+  }
+  .sidebar-backdrop.open {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .sidebar {
+    width: min(280px, 85vw);
+    flex: 0 0 auto;
+    height: 100dvh;
+    max-height: 100dvh;
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    transform: translateX(-100%);
+    transition: transform 0.25s ease;
+    z-index: 50;
+    overflow-y: auto;
+    overflow-x: hidden;
+  }
+  .sidebar.open {
+    transform: translateX(0);
+  }
+  .workspace-main {
+    height: auto;
+    min-height: calc(100dvh - 56px);
+    overflow-y: visible;
+  }
+}
+@media (max-width: 768px) {
+  /* The old floating menu button reserved 68px at the top; the top bar replaces it. */
+  .workspace-content {
+    padding: 16px;
+  }
+}
+
+/* Below 860px: list tables turn each row into a card of "label: value" lines.
+   Labels come from the column headers (AppShell sets data-label on each cell). */
+@media (max-width: 860px) {
+  .table-card {
+    background: #ffffff;
+  }
+  .clean-table:not(.results-entry-table):not(.compact) thead {
+    display: none;
+  }
+  .clean-table:not(.results-entry-table):not(.compact),
+  .clean-table:not(.results-entry-table):not(.compact) tbody {
+    display: block;
+    width: 100%;
+  }
+  .clean-table:not(.results-entry-table):not(.compact) tr {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 2px;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--border-light);
+  }
+  .clean-table:not(.results-entry-table):not(.compact) tbody tr:last-child {
+    border-bottom: 0;
+  }
+  .clean-table:not(.results-entry-table):not(.compact) td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 5px 0;
+    border: 0;
+    min-width: 0;
+    text-align: right !important;
+    white-space: normal;
+  }
+  .clean-table:not(.results-entry-table):not(.compact) td::before {
+    content: attr(data-label);
+    flex-shrink: 0;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    text-align: left;
+  }
+  .clean-table:not(.results-entry-table):not(.compact) td[data-label=""]::before {
+    display: none;
+  }
+  /* First cell (usually the code or patient) is the card title. */
+  .clean-table:not(.results-entry-table):not(.compact) td:first-child {
+    justify-content: flex-start;
+    text-align: left !important;
+    padding-bottom: 8px;
+  }
+  .clean-table:not(.results-entry-table):not(.compact) td:first-child::before {
+    display: none;
+  }
+  /* Row actions sit at the bottom of the card, full width. */
+  .clean-table:not(.results-entry-table):not(.compact) td:last-child {
+    justify-content: flex-end;
+    padding-top: 10px;
+  }
+  .clean-table:not(.results-entry-table):not(.compact) td:last-child::before {
+    margin-right: auto;
+  }
+  .clean-table:not(.results-entry-table):not(.compact) td > * {
+    min-width: 0;
+  }
+  .clean-table .patient-avatar-box {
+    justify-content: flex-end;
+  }
+  .clean-table td:first-child .patient-avatar-box {
+    justify-content: flex-start;
+  }
+  /* Empty-state rows stay centered. */
+  .clean-table:not(.results-entry-table):not(.compact) td[colspan] {
+    justify-content: center;
+    text-align: center !important;
+  }
+}
+
+@media (max-width: 640px) {
+  .metrics-row-top,
+  .metrics-row-bottom {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .metrics-row-top > :last-child:nth-child(odd),
+  .metrics-row-bottom > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+  .stat-card {
+    padding: 14px;
+  }
+  .stat-value {
+    font-size: 1.35rem;
+  }
+  .page-title {
+    font-size: 1.35rem;
+  }
+  .page-header-simple > .btn-primary-action,
+  .page-header-simple > div:last-child > .btn-primary-action {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+@media (max-width: 860px) {
+  /* Cards: hide empty cells and the label on pure action cells. */
+  .clean-table:not(.results-entry-table):not(.compact) td:empty {
+    display: none;
+  }
+  .clean-table td[data-label="Actions" i]::before,
+  .clean-table td[data-label="Receipt" i]::before {
+    display: none;
+  }
+}

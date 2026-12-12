@@ -66,6 +66,29 @@ export default function AppShell() {
     };
   }, [mobileNavOpen]);
 
+  // Give every table cell its column name (data-label) so that, on small
+  // screens, CSS can show each row as a card of "label: value" lines.
+  useEffect(() => {
+    const root = document.querySelector(".workspace-content");
+    if (!root) return undefined;
+    const label = () => {
+      root.querySelectorAll("table.clean-table, table.rx-table").forEach((table) => {
+        const heads = [...table.querySelectorAll("thead th")].map((th) => th.textContent.trim());
+        if (!heads.length) return;
+        table.querySelectorAll("tbody tr").forEach((row) => {
+          [...row.children].forEach((cell, i) => {
+            if (cell.colSpan > 1) cell.dataset.label = "";
+            else if (cell.dataset.label !== heads[i]) cell.dataset.label = heads[i] ?? "";
+          });
+        });
+      });
+    };
+    label();
+    const observer = new MutationObserver(label);
+    observer.observe(root, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, []);
+
   const userDisplayName = user?.name || user?.email?.split("@")[0] || "Staff Member";
   const userInitials = (userDisplayName || "US")
     .split(" ")
@@ -82,16 +105,22 @@ export default function AppShell() {
 
   return (
     <div className={`app-shell ${mobileNavOpen ? "mobile-nav-open" : ""}`}>
-      <button
-        type="button"
-        className="mobile-nav-trigger"
-        aria-label={mobileNavOpen ? "Close navigation menu" : "Open navigation menu"}
-        aria-expanded={mobileNavOpen}
-        aria-controls="app-sidebar"
-        onClick={() => setMobileNavOpen((open) => !open)}
-      >
-        {mobileNavOpen ? <X size={20} /> : <Menu size={20} />}
-      </button>
+      {/* Top bar for tablets and phones (hidden on desktop). */}
+      <header className="mobile-topbar">
+        <button
+          type="button"
+          className="mobile-nav-trigger"
+          aria-label={mobileNavOpen ? "Close navigation menu" : "Open navigation menu"}
+          aria-expanded={mobileNavOpen}
+          aria-controls="app-sidebar"
+          onClick={() => setMobileNavOpen((open) => !open)}
+        >
+          {mobileNavOpen ? <X size={20} /> : <Menu size={20} />}
+        </button>
+        <span className="mobile-topbar-title">
+          {laboratory?.name || "Laboratory Management System"}
+        </span>
+      </header>
 
       <div
         className={`sidebar-backdrop ${mobileNavOpen ? "open" : ""}`}
@@ -142,6 +171,7 @@ export default function AppShell() {
                 key={to}
                 className={({ isActive }) => `nav-item ${isActive ? "active" : ""}`}
                 onClick={closeMobileNav}
+                title={label}
               >
                 <Icon size={18} className="nav-icon" />
                 <span>{label}</span>
@@ -156,6 +186,7 @@ export default function AppShell() {
                   to="/admin/laboratories"
                   className={({ isActive }) => `nav-item ${isActive ? "active" : ""}`}
                   onClick={closeMobileNav}
+                  title="Laboratories"
                 >
                   <Activity size={18} className="nav-icon" />
                   <span>Laboratories</span>
@@ -165,6 +196,7 @@ export default function AppShell() {
                 to="/admin/users"
                 className={({ isActive }) => `nav-item ${isActive ? "active" : ""}`}
                 onClick={closeMobileNav}
+                title="Users"
               >
                 <Users size={18} className="nav-icon" />
                 <span>Users</span>
@@ -173,6 +205,7 @@ export default function AppShell() {
                 to="/admin/tests"
                 className={({ isActive }) => `nav-item ${isActive ? "active" : ""}`}
                 onClick={closeMobileNav}
+                title="Tests Catalog"
               >
                 <TestTube2 size={18} className="nav-icon" />
                 <span>Tests Catalog</span>
@@ -184,6 +217,7 @@ export default function AppShell() {
               to="/settings"
               className={({ isActive }) => `nav-item ${isActive ? "active" : ""}`}
               onClick={closeMobileNav}
+              title="Settings"
             >
               <Settings size={18} className="nav-icon" />
               <span>Settings</span>
@@ -194,6 +228,7 @@ export default function AppShell() {
             to="/support"
             className={({ isActive }) => `nav-item ${isActive ? "active" : ""}`}
             onClick={closeMobileNav}
+            title="Support"
           >
             <LifeBuoy size={18} className="nav-icon" />
             <span>
