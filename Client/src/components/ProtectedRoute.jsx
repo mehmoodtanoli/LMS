@@ -4,7 +4,7 @@ import { Loading } from "./Common";
 export default function ProtectedRoute() {
   const { user, loading } = useAuth();
   const location = useLocation();
-  if (loading) return <Loading text="Restoring session…" />;
+  if (loading) return <Loading text="Restoring session…" fullPage />;
   if (!user) return <Navigate to="/login" replace />;
   if (user.mustChangePassword && location.pathname !== "/account/password") {
     return <Navigate to="/account/password" replace />;

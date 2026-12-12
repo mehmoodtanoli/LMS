@@ -80,7 +80,7 @@ export default function Support() {
 
     const today = new Date().toISOString().slice(0, 10);
     const prefilledMessage =
-      `*LMS V1.0 Support Request*\n` +
+      `*Natija Support Request*\n` +
       `Date: ${today}\n` +
       `Lab: ${labName}\n` +
       `User role: ${userRole}\n` +
