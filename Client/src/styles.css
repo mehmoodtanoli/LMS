@@ -3866,3 +3866,88 @@ button:disabled {
     font-weight: 500;
   }
 }
+
+/* Phones: dashboard "Recent Orders" becomes a two-line list so long patient
+   names and the status pill never push past the card.
+   Line 1: order number ... status.  Line 2: patient ... time. */
+@media (max-width: 640px) {
+  .dashboard-panel .clean-table.compact,
+  .dashboard-panel .clean-table.compact tbody {
+    display: block;
+    width: 100%;
+  }
+  .dashboard-panel .clean-table.compact thead {
+    display: none;
+  }
+  .dashboard-panel .clean-table.compact tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "order status"
+      "patient time";
+    align-items: center;
+    gap: 4px 12px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--border-light);
+  }
+  .dashboard-panel .clean-table.compact tr:last-child {
+    border-bottom: 0;
+  }
+  .dashboard-panel .clean-table.compact td {
+    display: block;
+    padding: 0;
+    border: 0;
+    min-width: 0;
+  }
+  .dashboard-panel .clean-table.compact td::before {
+    content: none;
+  }
+  .dashboard-panel .clean-table.compact .cell-order-num { grid-area: order; }
+  .dashboard-panel .clean-table.compact .cell-status { grid-area: status; justify-self: end; }
+  .dashboard-panel .clean-table.compact .cell-patient-compact {
+    grid-area: patient;
+    color: var(--text-secondary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .dashboard-panel .clean-table.compact .cell-time {
+    grid-area: time;
+    justify-self: end;
+    color: var(--text-muted);
+    font-size: 0.8rem;
+  }
+  .dashboard-panel .clean-table.compact td[colspan] {
+    grid-column: 1 / -1;
+    text-align: center;
+  }
+}
+
+@media (max-width: 860px) {
+  /* Card rows: action buttons wrap inside the card instead of spilling out. */
+  .clean-table:not(.results-entry-table):not(.compact) td .row-actions {
+    display: flex;
+    flex-wrap: wrap;
+    width: 100%;
+    justify-content: flex-end;
+  }
+}
+
+@media (max-width: 640px) {
+  /* Status filters: one swipeable row, labels never break onto two lines. */
+  .filter-pill-group {
+    display: flex;
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .filter-pill-group::-webkit-scrollbar {
+    display: none;
+  }
+  .filter-pill-btn {
+    flex-shrink: 0;
+    white-space: nowrap;
+    padding: 0 14px;
+  }
+}
