@@ -54,7 +54,7 @@ const morganStream = {
 app.use(morgan("combined", { stream: morganStream }));
 
 app.get("/api/health", (req, res) => {
-  const response = new ApiResponse(200, "LMS API is running.", {
+  const response = new ApiResponse(200, "Natija API is running.", {
     status: "ok",
   });
   res.status(200).json(response);
@@ -65,7 +65,7 @@ app.get("/api/ready", async (req, res, next) => {
     await prisma.$queryRaw`SELECT 1`;
     res
       .status(200)
-      .json(new ApiResponse(200, "LMS API is ready.", { status: "ready" }));
+      .json(new ApiResponse(200, "Natija API is ready.", { status: "ready" }));
   } catch (error) {
     next(error);
   }
