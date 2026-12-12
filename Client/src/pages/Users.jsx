@@ -278,7 +278,9 @@ export function UserForm() {
       }
     }
 
-    if (!id || form.password) data.password = form.password;
+    // SUPERADMIN changes passwords only through "Reset password" (server rejects it here).
+    const canSetPassword = !id || authUser?.role !== "SUPERADMIN";
+    if (canSetPassword && (!id || form.password)) data.password = form.password;
 
     try {
       const response = id
@@ -332,20 +334,27 @@ export function UserForm() {
             />
           </div>
 
-          <div className="form-group-clean">
-            <label>
-              {id ? "New Password (leave empty to keep current)" : "Password"}{" "}
-              {!id && <span className="required-star">*</span>}
-            </label>
-            <input
-              required={!id}
-              type="password"
-              minLength={6}
-              placeholder="Minimum 6 characters"
-              value={form.password}
-              onChange={(e) => setForm({ ...form, password: e.target.value })}
-            />
-          </div>
+          {id && authUser?.role === "SUPERADMIN" ? (
+            <p className="field-hint">
+              To change this user's password, use <strong>Reset password</strong> on their
+              profile. It issues a temporary password they must change at next sign-in.
+            </p>
+          ) : (
+            <div className="form-group-clean">
+              <label>
+                {id ? "New Password (leave empty to keep current)" : "Password"}{" "}
+                {!id && <span className="required-star">*</span>}
+              </label>
+              <input
+                required={!id}
+                type="password"
+                minLength={8}
+                placeholder="Minimum 8 characters"
+                value={form.password}
+                onChange={(e) => setForm({ ...form, password: e.target.value })}
+              />
+            </div>
+          )}
 
           <div className="form-row-2col">
             <div className="form-group-clean">

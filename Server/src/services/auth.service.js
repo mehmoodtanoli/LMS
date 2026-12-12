@@ -242,6 +242,8 @@ async function changeUserPassword({ userId, currentPassword, newPassword }) {
   const updatedUser = await prisma.user.update({
     where: { id: userId },
     data: { passwordHash, passwordChangedAt, mustChangePassword: false },
+    // Same shape as login and /me: the client replaces its user with this.
+    include: { laboratory: { select: { id: true, name: true, isActive: true } } },
   });
 
   await recordAuditLog({

@@ -310,7 +310,11 @@ export async function listPastAnnouncements({ actor, query, now = new Date() }) 
   const where = {
     AND: [
       targetedToLaboratory(actor.laboratoryId),
-      { OR: [{ isActive: false }, { expiresAt: { lte: now } }] },
+      // Only notices that were actually live and have run their course.
+      // Inactive rows may be drafts or withdrawn before they started, so
+      // they never reach labs.
+      { isActive: true },
+      { expiresAt: { lte: now } },
     ],
   };
   const [announcements, total] = await prisma.$transaction([

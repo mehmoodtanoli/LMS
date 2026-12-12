@@ -153,8 +153,12 @@ export default function App() {
           </Route>
 
           {/* Admin routes accessible by SUPERADMIN and LAB_ADMIN */}
-          <Route element={<RequireRole roles={["SUPERADMIN", "LAB_ADMIN"]} />}>
+          {/* Dues are per laboratory, so only lab admins (server: /admin/dashboard/dues). */}
+          <Route element={<RequireRole role="LAB_ADMIN" />}>
             <Route path="/payments/dues" element={<Dues />} />
+          </Route>
+
+          <Route element={<RequireRole roles={["SUPERADMIN", "LAB_ADMIN"]} />}>
 
             <Route path="/admin/users" element={<Users />} />
             <Route path="/admin/users/new" element={<UserForm />} />
