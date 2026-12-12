@@ -22,6 +22,10 @@ router.post(
   asyncHandler(reply),
 );
 router.patch("/tickets/:id/status", asyncHandler(changeStatus));
-router.post("/laboratories", asyncHandler(registerLaboratory));
+router.post(
+  "/laboratories",
+  requireRole("SUPERADMIN"),
+  asyncHandler(registerLaboratory),
+);
 
 export default router;

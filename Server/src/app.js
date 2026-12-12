@@ -21,6 +21,9 @@ import supportRouter from "./routes/support.route.js";
 import prisma from "./config/prisma.js";
 import exportRouter from "./routes/export.route.js";
 import supportDeskRouter from "./routes/support-desk.route.js";
+import platformRouter from "./routes/platform.route.js";
+import announcementAdminRouter from "./routes/announcement-admin.route.js";
+import announcementRouter from "./routes/announcement.route.js";
 const app = express();
 
 // Trust proxy for proper IP resolution behind reverse proxy / load balancer (Fixes #8)
@@ -83,6 +86,9 @@ app.use("/api/admin/laboratories", laboratoryRouter);
 app.use("/api/laboratory-settings", laboratorySettingsRouter);
 app.use("/api/admin/users", userRouter);
 app.use("/api/admin/dashboard", dashboardRouter);
+app.use("/api/admin", platformRouter);
+app.use("/api/admin/announcements", announcementAdminRouter);
+app.use("/api/announcements", announcementRouter);
 app.use("/api/support", supportRouter);
 app.use("/api/support/desk", supportDeskRouter);
 app.use("/api/exports", exportRouter);

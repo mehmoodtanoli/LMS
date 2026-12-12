@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { supportDeskApi } from "../api/resources";
+import { laboratoriesApi } from "../api/resources";
 import { apiError } from "../api/client";
 import { ErrorMessage } from "../components/Common";
 import { generatePassword } from "../utils/password";
@@ -53,7 +53,7 @@ export default function RegisterLaboratory() {
 
     setBusy(true);
     try {
-      const response = await supportDeskApi.registerLaboratory({
+      const response = await laboratoriesApi.onboard({
         laboratory,
         admin: { email: form.adminEmail.trim(), password: form.adminPassword },
       });
@@ -112,8 +112,8 @@ export default function RegisterLaboratory() {
               <Building2 size={16} />
               <span>Register another</span>
             </button>
-            <Link className="btn-cancel" to="/support">
-              Back to Support Desk
+            <Link className="btn-cancel" to="/admin/laboratories">
+              Back to Laboratories
             </Link>
           </div>
         </div>
@@ -124,9 +124,9 @@ export default function RegisterLaboratory() {
   return (
     <div className="patient-form-page">
       <div className="form-page-top">
-        <Link to="/support" className="back-nav-link">
+        <Link to="/admin/laboratories" className="back-nav-link">
           <ArrowLeft size={16} />
-          <span>Back to Support Desk</span>
+          <span>Back to Laboratories</span>
         </Link>
       </div>
 
@@ -236,7 +236,7 @@ export default function RegisterLaboratory() {
           </div>
 
           <div className="form-actions-clean">
-            <Link to="/support" className="btn-cancel">
+            <Link to="/admin/laboratories" className="btn-cancel">
               Cancel
             </Link>
             <button

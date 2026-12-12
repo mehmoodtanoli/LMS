@@ -8,15 +8,26 @@ import {
   updateLaboratoryProfile,
   setLaboratoryStatus,
 } from "../services/laboratory.service.js";
+import { registerLaboratoryWithAdmin } from "../services/lab-onboarding.service.js";
 
 const create = async (req, res) => {
-  const laboratory = await createLaboratory({ data: req.body });
+  const laboratory = await createLaboratory({ data: req.body, actor: req.user });
 
   const response = new ApiResponse(201, "Laboratory created successfully.", {
     laboratory,
   });
 
   return res.status(201).json(response);
+};
+
+const onboard = async (req, res) => {
+  const result = await registerLaboratoryWithAdmin({
+    actor: req.user,
+    data: req.body,
+  });
+  return res.status(201).json(
+    new ApiResponse(201, "Laboratory registered successfully.", result)
+  );
 };
 
 const list = async (req, res) => {
@@ -46,6 +57,7 @@ const update = async (req, res) => {
   const laboratory = await updateLaboratory({
     laboratoryId: req.params.id,
     data: req.body,
+    actor: req.user,
   });
 
   const response = new ApiResponse(200, "Laboratory updated successfully.", {
@@ -59,6 +71,7 @@ const setStatus = async (req, res) => {
   const laboratory = await setLaboratoryStatus({
     laboratoryId: req.params.id,
     isActive: req.body.isActive,
+    actor: req.user,
   });
 
   const response = new ApiResponse(200, "Laboratory status updated.", {
@@ -89,4 +102,4 @@ const updateProfile = async (req, res) => {
   );
 };
 
-export { create, list, getById, update, setStatus, getProfile, updateProfile };
+export { create, onboard, list, getById, update, setStatus, getProfile, updateProfile };

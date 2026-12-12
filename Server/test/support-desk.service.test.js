@@ -473,17 +473,20 @@ test("Status: changes status with an audit entry and rejects no-op or invalid va
   }
 });
 
-test("Onboarding: support staff register a laboratory with its first LAB_ADMIN", async () => {
+test("Onboarding: SUPERADMIN registers a laboratory with its first LAB_ADMIN", async () => {
   const created = {};
   const audits = [];
   const tx = {
+    $queryRaw: async () => [],
     laboratory: {
       create: async ({ data }) => {
         created.laboratory = data;
         return { id: LAB_ID, ...data, isActive: true, createdAt: new Date() };
       },
+      findUnique: async ({ where }) => ({ id: where.id, plan: "LIMITED" }),
     },
     user: {
+      count: async () => 0,
       create: async ({ data, select }) => {
         created.user = data;
         created.userSelect = select;
@@ -506,7 +509,7 @@ test("Onboarding: support staff register a laboratory with its first LAB_ADMIN",
 
   try {
     const result = await registerLaboratoryWithAdmin({
-      actor: STAFF,
+      actor: SUPERADMIN,
       data: {
         laboratory: { name: "  Apex Pathology  ", phone: "0300 1234567" },
         admin: { email: "Owner@Apex.test ", password: "TempPass#2026" },
@@ -541,9 +544,13 @@ test("Onboarding: rejects lab roles, bad payloads and duplicate admin emails", a
     (error) => statusOf(error) === 403,
   );
   await assert.rejects(
+    () => registerLaboratoryWithAdmin({ actor: STAFF, data: goodData }),
+    (error) => statusOf(error) === 403,
+  );
+  await assert.rejects(
     () =>
       registerLaboratoryWithAdmin({
-        actor: STAFF,
+        actor: SUPERADMIN,
         data: { laboratory: {}, admin: goodData.admin },
       }),
     (error) => statusOf(error) === 400,
@@ -551,7 +558,7 @@ test("Onboarding: rejects lab roles, bad payloads and duplicate admin emails", a
   await assert.rejects(
     () =>
       registerLaboratoryWithAdmin({
-        actor: STAFF,
+        actor: SUPERADMIN,
         data: { laboratory: goodData.laboratory },
       }),
     (error) => statusOf(error) === 400,
@@ -559,7 +566,7 @@ test("Onboarding: rejects lab roles, bad payloads and duplicate admin emails", a
   await assert.rejects(
     () =>
       registerLaboratoryWithAdmin({
-        actor: STAFF,
+        actor: SUPERADMIN,
         data: {
           ...goodData,
           admin: { email: "owner@apex.test", password: "short" },
@@ -570,7 +577,7 @@ test("Onboarding: rejects lab roles, bad payloads and duplicate admin emails", a
   await assert.rejects(
     () =>
       registerLaboratoryWithAdmin({
-        actor: STAFF,
+        actor: SUPERADMIN,
         data: {
           laboratory: { name: "Apex", logoUrl: "https://x.test/a.png" },
           admin: goodData.admin,
@@ -584,7 +591,7 @@ test("Onboarding: rejects lab roles, bad payloads and duplicate admin emails", a
   }));
   try {
     await assert.rejects(
-      () => registerLaboratoryWithAdmin({ actor: STAFF, data: goodData }),
+      () => registerLaboratoryWithAdmin({ actor: SUPERADMIN, data: goodData }),
       (error) => statusOf(error) === 409,
     );
   } finally {
@@ -594,6 +601,14 @@ test("Onboarding: rejects lab roles, bad payloads and duplicate admin emails", a
 
 test("Users: superadmin can create SUPPORT_STAFF without a laboratory; lab admins cannot", async () => {
   let createdData;
+  const restoreTransaction = patch(prisma, "$transaction", async (fn) =>
+    fn({
+      user: {
+        create: (args) => prisma.user.create(args),
+      },
+      auditLog: { create: (args) => prisma.auditLog.create(args) },
+    }),
+  );
   const restoreFind = patch(prisma.user, "findUnique", async () => null);
   const restoreCreate = patch(prisma.user, "create", async ({ data }) => {
     createdData = data;
@@ -637,6 +652,7 @@ test("Users: superadmin can create SUPPORT_STAFF without a laboratory; lab admin
   } finally {
     restoreAudit();
     restoreCreate();
+    restoreTransaction();
     restoreFind();
   }
 });

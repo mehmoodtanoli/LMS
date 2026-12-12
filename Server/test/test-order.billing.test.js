@@ -24,8 +24,15 @@ test("order creation does not copy catalog prices into ordered items", async () 
   };
   prisma.$transaction = async (callback) =>
     callback({
-      laboratory: { update: async () => ({ orderCounter: 7 }) },
-      testOrder: { create: (args) => prisma.testOrder.create(args) },
+      $queryRaw: async () => [],
+      laboratory: {
+        update: async () => ({ orderCounter: 7 }),
+        findUnique: async () => ({ id: user.laboratoryId, plan: "MAX" }),
+      },
+      testOrder: {
+        count: async () => 0,
+        create: (args) => prisma.testOrder.create(args),
+      },
     });
   prisma.auditLog.create = async () => ({});
   let orderData;

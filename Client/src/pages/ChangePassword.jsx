@@ -3,10 +3,12 @@ import { authApi } from "../api/resources";
 import { apiError } from "../api/client";
 import { ErrorMessage } from "../components/Common";
 import { Save } from "lucide-react";
+import { useAuth } from "../auth/AuthContext";
 
 const blank = { currentPassword: "", newPassword: "", confirmPassword: "" };
 
 export default function ChangePassword() {
+  const { updateUser } = useAuth();
   const [form, setForm] = useState(blank);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -40,10 +42,11 @@ export default function ChangePassword() {
 
     setBusy(true);
     try {
-      await authApi.changePassword({
+      const response = await authApi.changePassword({
         currentPassword: form.currentPassword,
         newPassword: form.newPassword,
       });
+      if (response.data.user) updateUser(response.data.user);
       setForm(blank);
       setDone(true);
     } catch (err) {

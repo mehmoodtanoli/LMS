@@ -7,6 +7,7 @@ import {
   getById,
   update,
   setStatus,
+  resetPassword,
 } from "../controllers/user.controller.js";
 
 const router = Router();
@@ -14,6 +15,7 @@ const router = Router();
 router.use(authMiddleware, requireRole("SUPERADMIN", "LAB_ADMIN"));
 
 router.post("/", asyncHandler(create));
+router.post("/:id/password-reset", requireRole("SUPERADMIN"), asyncHandler(resetPassword));
 router.get("/", asyncHandler(list));
 router.get("/:id", asyncHandler(getById));
 router.patch("/:id", asyncHandler(update));

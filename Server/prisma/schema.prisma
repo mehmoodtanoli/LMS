@@ -22,6 +22,9 @@ model Laboratory {
   createdAt         DateTime         @default(now())
   updatedAt         DateTime         @updatedAt
   isActive          Boolean          @default(true)
+  plan              SubscriptionPlan @default(LIMITED)
+  subscriptionStartDate DateTime      @default(now())
+  nextDueDate       DateTime?
   patients          Patient[]
   payments          Payment[]
   reports           Report[]
@@ -29,6 +32,8 @@ model Laboratory {
   testOrders        TestOrder[]
   users             User[]
   supportTickets    SupportTicket[]
+  subscriptionPayments SubscriptionPayment[]
+  announcements    Announcement[]
 
   @@map("laboratories")
 }
@@ -43,10 +48,13 @@ model User {
   updatedAt            DateTime             @updatedAt
   isActive             Boolean              @default(true)
   passwordChangedAt    DateTime?
+  mustChangePassword   Boolean              @default(false)
   laboratory           Laboratory?          @relation(fields: [laboratoryId], references: [id])
   supportTickets       SupportTicket[]
   supportTicketReplies SupportTicketReply[]
   finalizedResults     Result[]             @relation("ResultFinalizedBy")
+  subscriptionPayments SubscriptionPayment[] @relation("SubscriptionPaymentRecordedBy")
+  announcementDismissals AnnouncementDismissal[]
 
   @@index([laboratoryId])
   @@map("users")
@@ -273,6 +281,55 @@ model SupportTicketReply {
   @@map("support_ticket_replies")
 }
 
+model SubscriptionPayment {
+  id            String     @id @default(uuid()) @db.Uuid
+  laboratoryId  String     @db.Uuid
+  actorUserId   String     @db.Uuid
+  amount        Decimal    @db.Decimal(12, 2)
+  method       SubscriptionPaymentMethod?
+  note          String?
+  paidAt        DateTime   @default(now())
+  createdAt     DateTime   @default(now())
+  laboratory    Laboratory @relation(fields: [laboratoryId], references: [id], onDelete: Restrict)
+  actor         User       @relation("SubscriptionPaymentRecordedBy", fields: [actorUserId], references: [id], onDelete: Restrict)
+
+  @@index([laboratoryId, paidAt])
+  @@map("subscription_payments")
+}
+
+model Announcement {
+  id             String                @id @default(uuid()) @db.Uuid
+  title          String
+  message        String                @db.Text
+  type           AnnouncementType
+  target         AnnouncementTarget
+  laboratoryId   String?               @db.Uuid
+  startsAt       DateTime?
+  expiresAt      DateTime?
+  isActive       Boolean               @default(true)
+  createdAt      DateTime              @default(now())
+  updatedAt      DateTime              @updatedAt
+  laboratory     Laboratory?           @relation(fields: [laboratoryId], references: [id], onDelete: Cascade)
+  dismissals     AnnouncementDismissal[]
+
+  @@index([isActive, startsAt, expiresAt])
+  @@index([laboratoryId, isActive, createdAt])
+  @@map("announcements")
+}
+
+model AnnouncementDismissal {
+  id             String       @id @default(uuid()) @db.Uuid
+  announcementId String       @db.Uuid
+  userId         String       @db.Uuid
+  dismissedAt    DateTime     @default(now())
+  announcement   Announcement @relation(fields: [announcementId], references: [id], onDelete: Cascade)
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([announcementId, userId])
+  @@index([userId, dismissedAt])
+  @@map("announcement_dismissals")
+}
+
 enum SupportTicketCategory {
   TECHNICAL_ISSUE
   COMPLAINT
@@ -286,6 +343,30 @@ enum SupportTicketStatus {
   IN_PROGRESS
   RESOLVED
   CLOSED
+}
+
+enum SubscriptionPlan {
+  LIMITED
+  MAX
+}
+
+enum SubscriptionPaymentMethod {
+  BANK_TRANSFER
+  JAZZCASH
+  EASYPAISA
+  CASH
+}
+
+enum AnnouncementType {
+  INFO
+  WARNING
+  MAINTENANCE
+  PAYMENT
+}
+
+enum AnnouncementTarget {
+  ALL
+  LABORATORY
 }
 
 enum UserRole {

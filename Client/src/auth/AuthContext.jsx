@@ -30,6 +30,6 @@ export function AuthProvider({ children }) {
     const response = await authApi.login(credentials);
     setUser(response.data.user);
   };
-  return <AuthContext.Provider value={{ user, loading, login, logout }}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={{ user, loading, login, logout, updateUser: setUser }}>{children}</AuthContext.Provider>;
 }
 export const useAuth = () => useContext(AuthContext);

@@ -4,6 +4,7 @@ import { hashPassword, comparePassword } from "../utils/password.js";
 import { signToken } from "../utils/token.js";
 import { assertUuid, EMAIL_PATTERN, normalizeString } from "../utils/validators.js";
 import { recordAuditLog } from "../utils/audit.js";
+import { assertActiveUserCapacity } from "./plan-limits.js";
 
 const VALID_ROLES = ["SUPERADMIN", "LAB_ADMIN", "LAB_TECH"];
 const PUBLIC_REGISTRATION_ROLE = "LAB_ADMIN";
@@ -89,25 +90,30 @@ async function registerUser({ actor, email, password, laboratoryId = null }) {
 
   const passwordHash = await hashPassword(password);
 
-  const user = await prisma.user.create({
-    data: {
-      email: normalizedEmail,
-      passwordHash,
-      role: PUBLIC_REGISTRATION_ROLE,
+  return prisma.$transaction(async (tx) => {
+    await assertActiveUserCapacity(tx, laboratoryId);
+
+    const user = await tx.user.create({
+      data: {
+        email: normalizedEmail,
+        passwordHash,
+        role: PUBLIC_REGISTRATION_ROLE,
+        laboratoryId,
+      },
+    });
+
+    await recordAuditLog({
       laboratoryId,
-    },
-  });
+      userId: actor.id,
+      action: "USER_REGISTERED",
+      entity: "User",
+      entityId: user.id,
+      details: { email: normalizedEmail, role: PUBLIC_REGISTRATION_ROLE },
+      db: tx,
+    });
 
-  await recordAuditLog({
-    laboratoryId,
-    userId: actor.id,
-    action: "USER_REGISTERED",
-    entity: "User",
-    entityId: user.id,
-    details: { email: normalizedEmail, role: PUBLIC_REGISTRATION_ROLE },
+    return sanitizeUser(user);
   });
-
-  return sanitizeUser(user);
 }
 
 async function loginUser({ email, password }) {
@@ -233,9 +239,11 @@ async function changeUserPassword({ userId, currentPassword, newPassword }) {
 
   // Second precision matches JWT iat, so the new token issued below stays valid.
   const passwordChangedAt = new Date(Math.floor(Date.now() / 1000) * 1000);
-  await prisma.user.update({
+  const updatedUser = await prisma.user.update({
     where: { id: userId },
-    data: { passwordHash, passwordChangedAt },
+    data: { passwordHash, passwordChangedAt, mustChangePassword: false },
+    // Same shape as login and /me: the client replaces its user with this.
+    include: { laboratory: { select: { id: true, name: true, isActive: true } } },
   });
 
   await recordAuditLog({
@@ -248,7 +256,11 @@ async function changeUserPassword({ userId, currentPassword, newPassword }) {
 
   const token = signToken({ userId: user.id, email: user.email, role: user.role });
 
-  return { message: "Password updated successfully.", token };
+  return {
+    message: "Password updated successfully.",
+    token,
+    user: sanitizeUser(updatedUser),
+  };
 }
 
 export {
