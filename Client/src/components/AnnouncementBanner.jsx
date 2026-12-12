@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { X } from "lucide-react";
 import { announcementsApi } from "../api/resources";
+import { useAuth } from "../auth/AuthContext";
 import { apiError } from "../api/client";
 import { ErrorMessage, date } from "./Common";
 
@@ -15,15 +16,22 @@ export default function AnnouncementBanner() {
   const [announcements, setAnnouncements] = useState([]);
   const [error, setError] = useState("");
 
+  const { user } = useAuth();
+  const mustChangePassword = Boolean(user?.mustChangePassword);
+
+  // The API refuses everything but /me until a forced password change is done,
+  // so wait for it and load once the flag clears.
   useEffect(() => {
+    if (mustChangePassword) return undefined;
     let active = true;
+    setError("");
     announcementsApi.active()
       .then((response) => {
         if (active) setAnnouncements(response.data.announcements || []);
       })
       .catch((err) => active && setError(apiError(err)));
     return () => { active = false; };
-  }, []);
+  }, [mustChangePassword]);
 
   const dismiss = async (id) => {
     try {
@@ -35,7 +43,7 @@ export default function AnnouncementBanner() {
     }
   };
 
-  if (!announcements.length && !error) return null;
+  if (mustChangePassword || (!announcements.length && !error)) return null;
   return (
     <div className="announcement-area" aria-label="Laboratory notices">
       <ErrorMessage error={error} />

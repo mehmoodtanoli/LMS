@@ -12,7 +12,11 @@ const SUBSCRIPTION_PAYMENT_METHODS = [
 ];
 
 function parseDate(value, field, { nullable = false } = {}) {
-  if ((value === null || value === "") && nullable) return null;
+  if (value === null || value === "") {
+    if (nullable) return null;
+    // new Date(null) is 1970-01-01 and would pass the NaN check below.
+    throw new ApiError(400, `${field} is required.`, { field });
+  }
   const date = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(date.getTime())) {
     throw new ApiError(400, `${field} must be a valid date.`, { field });
@@ -51,10 +55,22 @@ export async function getPlatformDashboard({ now = new Date() } = {}) {
       prisma.subscriptionPayment.aggregate({ _sum: { amount: true } }),
     ]);
 
-  const activity = laboratories.length
+  // Only lab staff count as lab activity; SUPERADMIN recording a payment or
+  // posting a notice on a lab must not make an idle lab look active.
+  const labIds = laboratories.map((lab) => lab.id);
+  const labStaff = labIds.length
+    ? await prisma.user.findMany({
+        where: { laboratoryId: { in: labIds }, role: { in: ["LAB_ADMIN", "LAB_TECH"] } },
+        select: { id: true },
+      })
+    : [];
+  const activity = labStaff.length
     ? await prisma.auditLog.groupBy({
         by: ["laboratoryId"],
-        where: { laboratoryId: { in: laboratories.map((lab) => lab.id) } },
+        where: {
+          laboratoryId: { in: labIds },
+          actorUserId: { in: labStaff.map((user) => user.id) },
+        },
         _max: { createdAt: true },
       })
     : [];
@@ -257,6 +273,10 @@ export async function recordSubscriptionPayment({
   const paidAt = data.paidAt === undefined ? now : parseDate(data.paidAt, "paidAt");
 
   return prisma.$transaction(async (tx) => {
+    // Lock the lab row so two payments recorded at once each move the due date.
+    await tx.$queryRaw`
+      SELECT "id" FROM "laboratories" WHERE "id" = ${laboratoryId}::uuid FOR UPDATE
+    `;
     const laboratory = await tx.laboratory.findUnique({
       where: { id: laboratoryId },
       select: { id: true, nextDueDate: true },

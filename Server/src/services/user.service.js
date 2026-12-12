@@ -388,12 +388,12 @@ async function updateUser({ actor, userId, data }) {
     return await prisma.$transaction(async (tx) => {
       const nextLaboratoryId = updateData.laboratoryId ?? existingUser.laboratoryId;
       const nextRole = updateData.role ?? existingUser.role;
-      if (
-        existingUser.isActive &&
-        nextLaboratoryId &&
-        (nextRole === "LAB_ADMIN" || nextRole === "LAB_TECH") &&
-        nextLaboratoryId !== existingUser.laboratoryId
-      ) {
+      const isLabRole = (role) => role === "LAB_ADMIN" || role === "LAB_TECH";
+      // Check the plan when the user newly counts as a lab user here: moved
+      // to another lab, or promoted into a lab role inside the same lab.
+      const joinsLabSeat =
+        nextLaboratoryId !== existingUser.laboratoryId || !isLabRole(existingUser.role);
+      if (existingUser.isActive && nextLaboratoryId && isLabRole(nextRole) && joinsLabSeat) {
         await assertActiveUserCapacity(tx, nextLaboratoryId, {
           excludeUserId: existingUser.id,
         });

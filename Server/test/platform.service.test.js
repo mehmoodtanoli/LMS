@@ -20,3 +20,16 @@ test("subscription payments require a supported method", async () => {
     );
   }
 });
+
+test("subscription payments reject a blank paidAt instead of storing 1970", async () => {
+  for (const paidAt of [null, ""]) {
+    await assert.rejects(
+      recordSubscriptionPayment({
+        actor: { id: "c693e020-9012-44f4-94b9-7dd378034f9d" },
+        laboratoryId,
+        data: { amount: 100, method: "CASH", paidAt },
+      }),
+      (error) => error.statusCode === 400 && error.details.field === "paidAt",
+    );
+  }
+});
