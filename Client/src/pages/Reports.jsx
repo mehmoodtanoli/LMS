@@ -483,7 +483,7 @@ export default function Reports() {
                     <div className="xpert-titles-group">
                       <div className="xpert-main-brand">
                         <span className="xpert-brand-xpert">
-                          {laboratory?.name || "Laboratory Management System"}
+                          {laboratory?.name || "Laboratory"}
                         </span>
                       </div>
                       {laboratory?.tagline && (

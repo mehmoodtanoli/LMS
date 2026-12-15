@@ -1,7 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import prisma from "../src/config/prisma.js";
-import { getDashboardStatistics } from "../src/services/dashboard.service.js";
+import {
+  getDashboardStatistics,
+  getDuesList,
+} from "../src/services/dashboard.service.js";
 
 const laboratoryId = "00000000-0000-0000-0000-000000000001";
 
@@ -79,4 +82,145 @@ test("LAB_TECH cannot access dashboard statistics", async () => {
     getDashboardStatistics({ user: { role: "LAB_TECH", laboratoryId } }),
     /not authorized/
   );
+});
+
+function mockDuesPrisma({ billed = [], unbilled = [] } = {}) {
+  const originalFindMany = prisma.testOrder.findMany;
+  const calls = [];
+  prisma.testOrder.findMany = async (args) => {
+    calls.push(args);
+    return args.where.totalAmount === null ? unbilled : billed;
+  };
+  return {
+    calls,
+    restore: () => {
+      prisma.testOrder.findMany = originalFindMany;
+    },
+  };
+}
+
+function makePatient(id) {
+  return {
+    id,
+    name: `Patient ${id}`,
+    fullName: null,
+    phone: "03000000000",
+    cnic: null,
+  };
+}
+
+test("unbilled orders are listed without affecting total due", async () => {
+  const patientWithBalance = makePatient("patient-1");
+  const unbilledPatient = makePatient("patient-2");
+  const mock = mockDuesPrisma({
+    billed: [
+      {
+        id: "order-billed",
+        orderNumber: 1,
+        createdAt: new Date("2025-01-01T00:00:00Z"),
+        totalAmount: 100,
+        patient: patientWithBalance,
+        payments: [{ amount: 20 }],
+      },
+    ],
+    unbilled: [
+      {
+        id: "order-unbilled",
+        orderNumber: 2,
+        createdAt: new Date("2025-01-02T00:00:00Z"),
+        patient: unbilledPatient,
+      },
+    ],
+  });
+
+  try {
+    const result = await getDuesList({ user: { role: "SUPERADMIN" } });
+    assert.equal(result.totalDue, 80);
+    assert.equal(result.patientCount, 1);
+    assert.equal(result.unbilledPatientCount, 1);
+    assert.equal(result.patients.length, 2);
+
+    const patient = result.patients.find((entry) => entry.patientId === "patient-2");
+    assert.equal(patient.billed, 0);
+    assert.equal(patient.paid, 0);
+    assert.equal(patient.balance, 0);
+    assert.equal(patient.unbilledCount, 1);
+    assert.deepEqual(patient.unbilledOrders, [
+      {
+        id: "order-unbilled",
+        orderNumber: 2,
+        createdAt: new Date("2025-01-02T00:00:00Z"),
+      },
+    ]);
+  } finally {
+    mock.restore();
+  }
+});
+
+test("cancelled unbilled orders are excluded", async () => {
+  const mock = mockDuesPrisma();
+
+  try {
+    const result = await getDuesList({ user: { role: "SUPERADMIN" } });
+    const unbilledQuery = mock.calls.find((call) => call.where.totalAmount === null);
+
+    assert.deepEqual(unbilledQuery.where.status, { not: "CANCELLED" });
+    assert.deepEqual(result.patients, []);
+    assert.equal(result.unbilledPatientCount, 0);
+  } finally {
+    mock.restore();
+  }
+});
+
+test("unbilled orders with a paid payment are excluded", async () => {
+  const mock = mockDuesPrisma();
+
+  try {
+    const result = await getDuesList({ user: { role: "SUPERADMIN" } });
+    const unbilledQuery = mock.calls.find((call) => call.where.totalAmount === null);
+
+    assert.deepEqual(unbilledQuery.where.payments, { none: { status: "PAID" } });
+    assert.deepEqual(result.patients, []);
+    assert.equal(result.unbilledPatientCount, 0);
+  } finally {
+    mock.restore();
+  }
+});
+
+test("a patient with a balance and an unbilled order appears once with both", async () => {
+  const patient = makePatient("patient-1");
+  const mock = mockDuesPrisma({
+    billed: [
+      {
+        id: "order-billed",
+        orderNumber: 1,
+        createdAt: new Date("2025-01-01T00:00:00Z"),
+        totalAmount: 120,
+        patient,
+        payments: [{ amount: 20 }],
+      },
+    ],
+    unbilled: [
+      {
+        id: "order-unbilled",
+        orderNumber: 2,
+        createdAt: new Date("2025-01-02T00:00:00Z"),
+        patient,
+      },
+    ],
+  });
+
+  try {
+    const result = await getDuesList({ user: { role: "SUPERADMIN" } });
+    assert.equal(result.totalDue, 100);
+    assert.equal(result.patientCount, 1);
+    assert.equal(result.unbilledPatientCount, 1);
+    assert.equal(result.patients.length, 1);
+    assert.equal(result.patients[0].balance, 100);
+    assert.equal(result.patients[0].unbilledCount, 1);
+    assert.equal(result.patients[0].orders[0].id, "order-billed");
+    assert.equal(result.patients[0].unbilledOrders[0].id, "order-unbilled");
+  } finally {
+    mock.restore();
+  }
 });

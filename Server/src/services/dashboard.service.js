@@ -189,35 +189,86 @@ async function getDashboardStatistics({ user, now = new Date() }) {
 async function getDuesList({ user }) {
   const laboratoryId = getScope(user);
 
-  const orders = await prisma.testOrder.findMany({
-    where: {
-      ...(laboratoryId ? { laboratoryId } : {}),
-      status: { not: "CANCELLED" },
-      totalAmount: { not: null },
-    },
-    select: {
-      id: true,
-      orderNumber: true,
-      createdAt: true,
-      totalAmount: true,
-      patient: {
-        select: {
-          id: true,
-          name: true,
-          fullName: true,
-          phone: true,
-          cnic: true,
+  const [orders, unbilledOrders] = await Promise.all([
+    prisma.testOrder.findMany({
+      where: {
+        ...(laboratoryId ? { laboratoryId } : {}),
+        status: { not: "CANCELLED" },
+        totalAmount: { not: null },
+      },
+      select: {
+        id: true,
+        orderNumber: true,
+        createdAt: true,
+        totalAmount: true,
+        patient: {
+          select: {
+            id: true,
+            name: true,
+            fullName: true,
+            phone: true,
+            cnic: true,
+          },
+        },
+        payments: {
+          where: { status: "PAID" },
+          select: { amount: true },
         },
       },
-      payments: {
-        where: { status: "PAID" },
-        select: { amount: true },
+      orderBy: { createdAt: "asc" },
+    }),
+    prisma.testOrder.findMany({
+      where: {
+        ...(laboratoryId ? { laboratoryId } : {}),
+        status: { not: "CANCELLED" },
+        totalAmount: null,
+        payments: { none: { status: "PAID" } },
       },
-    },
-    orderBy: { createdAt: "asc" },
-  });
+      select: {
+        id: true,
+        orderNumber: true,
+        createdAt: true,
+        patient: {
+          select: {
+            id: true,
+            name: true,
+            fullName: true,
+            phone: true,
+            cnic: true,
+          },
+        },
+      },
+      orderBy: { createdAt: "asc" },
+    }),
+  ]);
 
   const byPatient = new Map();
+
+  const getPatientEntry = (patient, createdAt) => {
+    if (!byPatient.has(patient.id)) {
+      byPatient.set(patient.id, {
+        patientId: patient.id,
+        name: patient.name,
+        fullName: patient.fullName,
+        phone: patient.phone,
+        cnic: patient.cnic,
+        orderCount: 0,
+        billed: 0,
+        paid: 0,
+        balance: 0,
+        oldestOrderAt: createdAt,
+        orders: [],
+        unbilledOrders: [],
+        unbilledCount: 0,
+      });
+    }
+
+    const entry = byPatient.get(patient.id);
+    if (new Date(createdAt) < new Date(entry.oldestOrderAt)) {
+      entry.oldestOrderAt = createdAt;
+    }
+    return entry;
+  };
 
   for (const order of orders) {
     const billed = roundMoney(order.totalAmount);
@@ -231,28 +282,14 @@ async function getDuesList({ user }) {
 
     if (balance <= 0) continue;
 
-    const key = order.patient.id;
-    if (!byPatient.has(key)) {
-      byPatient.set(key, {
-        patientId: order.patient.id,
-        name: order.patient.name,
-        fullName: order.patient.fullName,
-        phone: order.patient.phone,
-        cnic: order.patient.cnic,
-        orderCount: 0,
-        billed: 0,
-        paid: 0,
-        balance: 0,
-        oldestOrderAt: order.createdAt,
-        orders: [],
-      });
-    }
-
-    const entry = byPatient.get(key);
+    const entry = getPatientEntry(order.patient, order.createdAt);
     entry.orderCount += 1;
     entry.billed = roundMoney(entry.billed + billed);
     entry.paid = roundMoney(entry.paid + paid);
     entry.balance = roundMoney(entry.balance + balance);
+    if (new Date(order.createdAt) < new Date(entry.oldestOrderAt)) {
+      entry.oldestOrderAt = order.createdAt;
+    }
     entry.orders.push({
       id: order.id,
       orderNumber: order.orderNumber,
@@ -263,14 +300,34 @@ async function getDuesList({ user }) {
     });
   }
 
-  const patients = [...byPatient.values()].sort(
-    (a, b) => b.balance - a.balance,
-  );
+  for (const order of unbilledOrders) {
+    const entry = getPatientEntry(order.patient, order.createdAt);
+    entry.unbilledCount += 1;
+    entry.unbilledOrders.push({
+      id: order.id,
+      orderNumber: order.orderNumber,
+      createdAt: order.createdAt,
+    });
+  }
+
+  const patients = [...byPatient.values()]
+    .filter((patient) => patient.balance > 0 || patient.unbilledCount > 0)
+    .sort((a, b) => {
+      const balanceDifference = b.balance - a.balance;
+      if (balanceDifference !== 0) return balanceDifference;
+      return new Date(a.oldestOrderAt) - new Date(b.oldestOrderAt);
+    });
+  const patientCount = patients.filter((patient) => patient.balance > 0).length;
+  const unbilledPatientCount = patients.filter(
+    (patient) => patient.unbilledCount > 0,
+  ).length;
   const totalDue = roundMoney(
-    patients.reduce((sum, patient) => sum + patient.balance, 0),
+    patients
+      .filter((patient) => patient.balance > 0)
+      .reduce((sum, patient) => sum + patient.balance, 0),
   );
 
-  return { totalDue, patientCount: patients.length, patients };
+  return { totalDue, patientCount, unbilledPatientCount, patients };
 }
 
 export { getDashboardStatistics, getDuesList, getScope, getDayRange };

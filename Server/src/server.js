@@ -13,7 +13,7 @@ async function startServer() {
 
     server = app.listen(env.port, () => {
       logger.info(
-        `LMS API server started successfully on port ${env.port} (${env.nodeEnv} environment)`
+        `Natija API server started successfully on port ${env.port} (${env.nodeEnv} environment)`
       );
     });
   } catch (error) {

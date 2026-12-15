@@ -118,7 +118,7 @@ test("Access: desk endpoints reject lab roles and lab endpoints reject staff", a
   );
 });
 
-test("Lab view: scoped by laboratory and replies are masked as LMS Support Team", async () => {
+test("Lab view: scoped by laboratory and replies are masked as Natija Support Team", async () => {
   let captured;
   const restore = patch(prisma.supportTicket, "findFirst", async (args) => {
     captured = args;
@@ -164,7 +164,7 @@ test("Lab view: scoped by laboratory and replies are masked as LMS Support Team"
       role: true,
     });
     assert.deepEqual(ticket.replies[0].author, {
-      displayName: "LMS Support Team",
+      displayName: "Natija Support Team",
     });
     assert.equal(ticket.replies[0].isStaff, true);
     assert.deepEqual(ticket.replies[1].author, {

@@ -593,7 +593,7 @@ export async function exportComplete({ user, from, to }, deps = {}) {
       }
 
       const summary = [
-        "LMS data export",
+        "Natija data export",
         `Laboratory: ${user.laboratory?.name || laboratoryId}`,
         `Generated at (PKT): ${formatDate(now, UTC_OFFSET_MINUTES)}`,
         `Date range: ${range.from || "start"} to ${range.to || "today"} (applies to dated datasets only)`,

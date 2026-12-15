@@ -324,8 +324,14 @@ const RESULT_ENTRY_STYLES = `
   color: var(--text-secondary);
   text-transform: uppercase;
 }
+.rx-table-scroll {
+  overflow-x: auto;
+}
+/* Fixed column widths need a floor, or the Parameter column collapses to
+   nothing and its header overlaps "Observed value" on narrow screens. */
 .rx-table {
   width: 100%;
+  min-width: 680px;
   border-collapse: collapse;
   table-layout: fixed;
 }
@@ -464,19 +470,86 @@ const RESULT_ENTRY_STYLES = `
   gap: 8px;
 }
 
-@media (max-width: 1000px) {
+/* The entry table needs room: below 1200px the worklist sits above it. */
+@media (max-width: 1199px) {
   .rx-layout {
     grid-template-columns: 1fr;
   }
   .rx-worklist {
     position: static;
-    max-height: 340px;
+    max-height: 320px;
   }
+}
+@media (max-width: 640px) {
+  /* On phones the bar sits under the table instead of covering it. */
+  .rx-actions {
+    position: static;
+    flex-wrap: wrap;
+    margin-top: 12px;
+    padding: 12px;
+  }
+  .rx-actions-side {
+    width: 100%;
+  }
+  .rx-actions-side > * {
+    flex: 1;
+    justify-content: center;
+  }
+}
+/* Phones: Result Entry rows become cards, so values can be typed without
+   scrolling sideways. Parameter name on top, input full width, then details. */
+@media (max-width: 640px) {
   .rx-table-scroll {
-    overflow-x: auto;
+    overflow-x: visible;
   }
   .rx-table {
-    min-width: 640px;
+    min-width: 0;
+    table-layout: auto;
+  }
+  .rx-table thead {
+    display: none;
+  }
+  .rx-table,
+  .rx-table tbody {
+    display: block;
+  }
+  .rx-table tr {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px 12px;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border-light);
+  }
+  .rx-table td {
+    display: block;
+    height: auto;
+    padding: 0;
+    border: 0;
+  }
+  .rx-table td.rx-num,
+  .rx-table td:empty {
+    display: none;
+  }
+  .rx-table td.rx-param {
+    grid-column: 1 / -1;
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+  .rx-table td:nth-child(3) {
+    grid-column: 1 / -1;
+  }
+  .rx-table td:nth-child(3) input {
+    width: 100%;
+    height: 44px;
+    font-size: 1rem;
+  }
+  .rx-table td:nth-child(n + 4)::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    margin-bottom: 2px;
   }
 }
 `;

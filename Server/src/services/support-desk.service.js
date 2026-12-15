@@ -18,7 +18,7 @@ const TICKET_CATEGORIES = [
   "GENERAL_INQUIRY",
   "OTHER",
 ];
-const SUPPORT_TEAM_LABEL = "LMS Support Team";
+const SUPPORT_TEAM_LABEL = "Natija Support Team";
 const MIN_REPLY_LENGTH = 1;
 const MAX_REPLY_LENGTH = 2000;
 const MAX_SEARCH_LENGTH = 100;
