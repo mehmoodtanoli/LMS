@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import prisma from "../config/prisma.js";
 import ApiError from "../utils/ApiError.js";
 import { hashPassword, comparePassword } from "../utils/password.js";
@@ -5,6 +6,7 @@ import { signToken } from "../utils/token.js";
 import { assertUuid, EMAIL_PATTERN, normalizeString } from "../utils/validators.js";
 import { recordAuditLog } from "../utils/audit.js";
 import { assertActiveUserCapacity } from "./plan-limits.js";
+import { createSession, rotateSessionsAfterPasswordChange } from "./session.service.js";
 
 const VALID_ROLES = ["SUPERADMIN", "LAB_ADMIN", "LAB_TECH"];
 const PUBLIC_REGISTRATION_ROLE = "LAB_ADMIN";
@@ -116,7 +118,7 @@ async function registerUser({ actor, email, password, laboratoryId = null }) {
   });
 }
 
-async function loginUser({ email, password }) {
+async function loginUser({ email, password, meta }) {
   const normalizedEmail = normalizeString(email).toLowerCase();
 
   if (!normalizedEmail || !password) {
@@ -166,11 +168,17 @@ async function loginUser({ email, password }) {
     );
   }
 
+  const sessionId = user.role === "SUPERADMIN" ? null : randomUUID();
   const token = signToken({
     userId: user.id,
     email: user.email,
     role: user.role,
+    ...(sessionId ? { sid: sessionId } : {}),
   });
+
+  if (sessionId) {
+    await createSession({ sessionId, userId: user.id, token, meta });
+  }
 
   await recordAuditLog({
     laboratoryId: user.laboratoryId,
@@ -209,7 +217,12 @@ async function getCurrentUser(userId) {
   return sanitizeUser(user);
 }
 
-async function changeUserPassword({ userId, currentPassword, newPassword }) {
+async function changeUserPassword({
+  userId,
+  currentPassword,
+  newPassword,
+  sessionId,
+}) {
   assertUuid(userId, "userId");
 
   if (!currentPassword || !newPassword) {
@@ -254,7 +267,16 @@ async function changeUserPassword({ userId, currentPassword, newPassword }) {
     entityId: user.id,
   });
 
-  const token = signToken({ userId: user.id, email: user.email, role: user.role });
+  const token = signToken({
+    userId: user.id,
+    email: user.email,
+    role: user.role,
+    ...(sessionId ? { sid: sessionId } : {}),
+  });
+
+  if (sessionId) {
+    await rotateSessionsAfterPasswordChange({ userId, sessionId, token });
+  }
 
   return {
     message: "Password updated successfully.",

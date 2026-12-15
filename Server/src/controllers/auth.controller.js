@@ -5,7 +5,13 @@ import {
   getCurrentUser,
   changeUserPassword,
 } from "../services/auth.service.js";
-import { setSessionCookie, clearSessionCookie } from "../utils/sessionCookie.js";
+import {
+  setSessionCookie,
+  clearSessionCookie,
+  readSessionCookie,
+} from "../utils/sessionCookie.js";
+import { verifyToken } from "../utils/token.js";
+import { revokeSession } from "../services/session.service.js";
 import {
   recordFailedLogin,
   recordSuccessfulLogin,
@@ -32,7 +38,14 @@ const login = async (req, res) => {
   const { email, password } = req.body;
 
   try {
-    const result = await loginUser({ email, password });
+    const result = await loginUser({
+      email,
+      password,
+      meta: {
+        userAgent: req.headers["user-agent"],
+        ipAddress: req.ip,
+      },
+    });
     recordSuccessfulLogin(req, email);
     setSessionCookie(res, result.token);
 
@@ -67,6 +80,7 @@ const changePassword = async (req, res) => {
     userId: req.user.id,
     currentPassword,
     newPassword,
+    sessionId: req.user.sessionId,
   });
 
   // The password change ended older sessions; keep this one with the fresh token.
@@ -83,6 +97,24 @@ const changePassword = async (req, res) => {
 };
 
 const logout = async (req, res) => {
+  const authHeader = req.headers.authorization;
+  const token = authHeader?.startsWith("Bearer ")
+    ? authHeader.split(" ")[1]
+    : readSessionCookie(req);
+
+  if (token) {
+    let decoded;
+    try {
+      decoded = verifyToken(token);
+    } catch {
+      // Invalid or expired tokens are still logged out by clearing the cookie.
+    }
+
+    if (decoded?.userId) {
+      await revokeSession(decoded.sid, decoded.userId);
+    }
+  }
+
   clearSessionCookie(res);
   return res.status(200).json(new ApiResponse(200, "Logged out.", null));
 };
