@@ -3,6 +3,7 @@ import ApiError from "../utils/ApiError.js";
 import asyncHandler from "../utils/asyncHandler.js";
 import { verifyToken } from "../utils/token.js";
 import { readSessionCookie } from "../utils/sessionCookie.js";
+import { assertSessionActive } from "../services/session.service.js";
 
 const authMiddleware = asyncHandler(async (req, res, next) => {
   // Browser sessions use the httpOnly cookie; API clients can still send a Bearer token.
@@ -51,6 +52,10 @@ const authMiddleware = asyncHandler(async (req, res, next) => {
     throw new ApiError(401, "Your password was changed. Please log in again.");
   }
 
+  if (user.role !== "SUPERADMIN") {
+    await assertSessionActive({ sessionId: decoded.sid, userId: user.id });
+  }
+
   const allowedDuringForcedPasswordChange =
     req.baseUrl === "/api/auth" &&
     ((req.method === "GET" && req.path === "/me") ||
@@ -81,6 +86,7 @@ const authMiddleware = asyncHandler(async (req, res, next) => {
     laboratoryId: user.laboratoryId,
     laboratory: user.laboratory,
     mustChangePassword: user.mustChangePassword,
+    sessionId: decoded.sid || null,
   };
 
   next();

@@ -55,9 +55,25 @@ model User {
   finalizedResults     Result[]             @relation("ResultFinalizedBy")
   subscriptionPayments SubscriptionPayment[] @relation("SubscriptionPaymentRecordedBy")
   announcementDismissals AnnouncementDismissal[]
+  sessions              UserSession[]
 
   @@index([laboratoryId])
   @@map("users")
+}
+
+model UserSession {
+  id         String    @id @db.Uuid
+  userId     String    @db.Uuid
+  createdAt  DateTime  @default(now())
+  lastSeenAt DateTime  @default(now())
+  expiresAt  DateTime
+  revokedAt  DateTime?
+  userAgent  String?
+  ipAddress  String?
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, revokedAt, expiresAt])
+  @@map("user_sessions")
 }
 
 model Patient {
