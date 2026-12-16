@@ -95,6 +95,16 @@ async function revokeSession(sessionId, userId) {
   });
 }
 
+// Admin password changes and deactivation end every device's session. Without this the
+// kicked devices keep counting toward SESSION_LIMIT until they idle out (8h), locking the
+// user out of logging in again.
+async function revokeAllSessions(userId, db = prisma) {
+  await db.userSession.updateMany({
+    where: { userId, revokedAt: null },
+    data: { revokedAt: new Date() },
+  });
+}
+
 async function rotateSessionsAfterPasswordChange({ userId, sessionId, token }) {
   const expiresAt = getTokenExpiration(token);
   const now = new Date();
@@ -122,5 +132,6 @@ export {
   createSession,
   assertSessionActive,
   revokeSession,
+  revokeAllSessions,
   rotateSessionsAfterPasswordChange,
 };
