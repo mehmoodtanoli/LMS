@@ -13,6 +13,7 @@ import {
   TestTube2,
   Activity,
   LogOut,
+  KeyRound,
   ShieldAlert,
   Settings,
   LifeBuoy,
@@ -277,6 +278,14 @@ export default function AppShell() {
                 {roleLabel(user?.role)}
               </span>
             </div>
+            <NavLink
+              to="/account/password"
+              className="sidebar-logout-btn"
+              title="Password and devices"
+              aria-label="Password and devices"
+            >
+              <KeyRound size={16} />
+            </NavLink>
             <button
               className="sidebar-logout-btn"
               onClick={handleLogout}
