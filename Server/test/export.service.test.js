@@ -349,3 +349,15 @@ test("dataset catalogue lists the nine datasets", () => {
   assert.equal(keys.length, 9);
   assert.ok(keys.includes("patients") && keys.includes("test-parameters"));
 });
+test("order items fall back to the catalog price when the item stores 0", async () => {
+  const { deps } = makeDeps({
+    orderedTestItem: [
+      { id: "i1", orderId: "o1", price: "0", notes: null, createdAt: new Date(), testDefinition: { code: "CBC", name: "CBC", price: "1200" } },
+      { id: "i2", orderId: "o1", price: "500", notes: null, createdAt: new Date(), testDefinition: { code: "FBS", name: "FBS", price: "300" } },
+    ],
+  });
+  const result = await exportDataset({ user: admin, dataset: "order-items" }, deps);
+  const lines = String(result.body).trim().split(/\r?\n/);
+  assert.match(lines[1], /,1200,/);
+  assert.match(lines[2], /,500,/);
+});
