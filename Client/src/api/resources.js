@@ -5,6 +5,7 @@ export const authApi = {
   me: () => client.get("/auth/me"),
   changePassword: (data) => client.post("/auth/change-password", data),
   logout: () => client.post("/auth/logout"),
+  logoutOtherDevices: () => client.post("/auth/logout-other-devices"),
 };
 
 // Fetches every page; the server returns at most 100 rows per page.
