@@ -141,7 +141,7 @@ export default function AppShell() {
             .filter(([to]) => {
               if (user?.role === "SUPPORT_STAFF") return false;
               if (user?.role === "LAB_TECH") {
-                return to === "/" || to === "/results" || to === "/orders";
+                return to === "/results" || to === "/orders";
               }
               return true;
             })

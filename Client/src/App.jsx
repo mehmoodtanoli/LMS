@@ -47,11 +47,11 @@ import VerifyReport from "./pages/VerifyReport";
 function Home() {
   const { user } = useAuth();
   if (user?.role === "SUPERADMIN") return <PlatformDashboard />;
-  return user?.role === "SUPPORT_STAFF" ? (
-    <Navigate to="/support" replace />
-  ) : (
-    <Dashboard />
-  );
+  if (user?.role === "SUPPORT_STAFF") return <Navigate to="/support" replace />;
+  // The dashboard shows revenue and the API allows LAB_ADMIN only; technicians start
+  // on their work queue instead of an "not authorized" page.
+  if (user?.role === "LAB_TECH") return <Navigate to="/orders" replace />;
+  return <Dashboard />;
 }
 
 function SupportHome() {

@@ -224,8 +224,11 @@ export function PatientForm() {
         .then((r) =>
           setForm({
             ...blank,
-            ...r.data.patient,
-            age: String(r.data.patient.age),
+            // Optional fields come back as null; the inputs and .trim() need strings.
+            ...Object.fromEntries(
+              Object.entries(r.data.patient).map(([key, value]) => [key, value ?? ""])
+            ),
+            age: r.data.patient.age == null ? "" : String(r.data.patient.age),
             ageUnit: r.data.patient.ageUnit || "YEARS",
           })
         )
