@@ -11,7 +11,7 @@ import {
   readSessionCookie,
 } from "../utils/sessionCookie.js";
 import { verifyToken } from "../utils/token.js";
-import { revokeSession } from "../services/session.service.js";
+import { revokeSession, revokeAllSessions } from "../services/session.service.js";
 import {
   recordFailedLogin,
   recordSuccessfulLogin,
@@ -41,6 +41,7 @@ const login = async (req, res) => {
     const result = await loginUser({
       email,
       password,
+      logoutOtherDevices: req.body.logoutOtherDevices === true,
       meta: {
         userAgent: req.headers["user-agent"],
         ipAddress: req.ip,
@@ -96,6 +97,15 @@ const changePassword = async (req, res) => {
     );
 };
 
+const logoutOtherDevices = async (req, res) => {
+  const count = req.user.sessionId
+    ? await revokeAllSessions(req.user.id, undefined, { exceptSessionId: req.user.sessionId })
+    : 0;
+  return res
+    .status(200)
+    .json(new ApiResponse(200, "Other devices have been logged out.", { count }));
+};
+
 const logout = async (req, res) => {
   const authHeader = req.headers.authorization;
   const token = authHeader?.startsWith("Bearer ")
@@ -119,4 +129,4 @@ const logout = async (req, res) => {
   return res.status(200).json(new ApiResponse(200, "Logged out.", null));
 };
 
-export { register, login, getMe, changePassword, logout };
+export { register, login, getMe, changePassword, logout, logoutOtherDevices };

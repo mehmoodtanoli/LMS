@@ -21,22 +21,29 @@ export default function Login() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [limitReached, setLimitReached] = useState(false);
 
   if (user) return <Navigate to="/" replace />;
 
-  const submit = async (event) => {
-    event.preventDefault();
+  const signIn = async (logoutOtherDevices = false) => {
     setError("");
+    setLimitReached(false);
     setBusy(true);
 
     try {
-      await login(form);
+      await login(logoutOtherDevices ? { ...form, logoutOtherDevices: true } : form);
       navigate("/");
     } catch (err) {
       setError(apiError(err));
+      setLimitReached(err.response?.data?.meta?.details?.code === "SESSION_LIMIT_REACHED");
     } finally {
       setBusy(false);
     }
+  };
+
+  const submit = (event) => {
+    event.preventDefault();
+    signIn();
   };
 
   return (
@@ -50,6 +57,16 @@ export default function Login() {
         <p>Use your laboratory credentials to access the workspace.</p>
 
         <ErrorMessage error={error} />
+        {limitReached ? (
+          <button
+            type="button"
+            className="login-secondary"
+            disabled={busy}
+            onClick={() => signIn(true)}
+          >
+            Log out other devices and sign in
+          </button>
+        ) : null}
 
         <label>
           Email

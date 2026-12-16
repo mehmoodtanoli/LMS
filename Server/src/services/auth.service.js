@@ -118,7 +118,7 @@ async function registerUser({ actor, email, password, laboratoryId = null }) {
   });
 }
 
-async function loginUser({ email, password, meta }) {
+async function loginUser({ email, password, meta, logoutOtherDevices = false }) {
   const normalizedEmail = normalizeString(email).toLowerCase();
 
   if (!normalizedEmail || !password) {
@@ -177,7 +177,7 @@ async function loginUser({ email, password, meta }) {
   });
 
   if (sessionId) {
-    await createSession({ sessionId, userId: user.id, token, meta });
+    await createSession({ sessionId, userId: user.id, token, meta, logoutOtherDevices });
   }
 
   await recordAuditLog({

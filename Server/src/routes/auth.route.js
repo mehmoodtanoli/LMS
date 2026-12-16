@@ -5,6 +5,7 @@ import {
   getMe,
   changePassword,
   logout,
+  logoutOtherDevices,
 } from "../controllers/auth.controller.js";
 import authMiddleware from "../middlewares/auth.middleware.js";
 import asyncHandler from "../utils/asyncHandler.js";
@@ -17,5 +18,6 @@ router.post("/login", loginRateLimiter, asyncHandler(login));
 router.get("/me", authMiddleware, asyncHandler(getMe));
 router.post("/change-password", authMiddleware, asyncHandler(changePassword));
 router.post("/logout", asyncHandler(logout));
+router.post("/logout-other-devices", authMiddleware, asyncHandler(logoutOtherDevices));
 
 export default router;

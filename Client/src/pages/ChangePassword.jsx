@@ -2,13 +2,35 @@ import { useState } from "react";
 import { authApi } from "../api/resources";
 import { apiError } from "../api/client";
 import { ErrorMessage } from "../components/Common";
-import { Save } from "lucide-react";
+import { LogOut, Save } from "lucide-react";
 import { useAuth } from "../auth/AuthContext";
 
 const blank = { currentPassword: "", newPassword: "", confirmPassword: "" };
 
 export default function ChangePassword() {
-  const { updateUser } = useAuth();
+  const { user, updateUser } = useAuth();
+  const [devicesBusy, setDevicesBusy] = useState(false);
+  const [devicesMessage, setDevicesMessage] = useState("");
+  const [devicesError, setDevicesError] = useState("");
+
+  const logoutOtherDevices = async () => {
+    setDevicesBusy(true);
+    setDevicesMessage("");
+    setDevicesError("");
+    try {
+      const response = await authApi.logoutOtherDevices();
+      const count = response.data?.count ?? 0;
+      setDevicesMessage(
+        count === 0
+          ? "No other devices were signed in."
+          : `Logged out ${count} other device${count === 1 ? "" : "s"}.`
+      );
+    } catch (err) {
+      setDevicesError(apiError(err));
+    } finally {
+      setDevicesBusy(false);
+    }
+  };
   const [form, setForm] = useState(blank);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -60,9 +82,9 @@ export default function ChangePassword() {
     <div className="patient-form-page">
       <header className="page-header-simple">
         <div>
-          <h1 className="page-title">Change password</h1>
+          <h1 className="page-title">Password and devices</h1>
           <p className="page-subtitle">
-            Other devices signed in to your account will be signed out.
+            Changing your password signs out your other devices.
           </p>
         </div>
       </header>
@@ -132,6 +154,30 @@ export default function ChangePassword() {
           </div>
         </form>
       </div>
+
+      {/* SUPERADMIN logins are not tracked as sessions, so there is nothing to end. */}
+      {user?.role !== "SUPERADMIN" ? (
+        <div className="patient-form-card" style={{ maxWidth: "520px", marginTop: "20px" }}>
+          <h2 className="form-section-title" style={{ borderTop: "none", paddingTop: 0, margin: 0 }}>Signed-in devices</h2>
+          <p className="field-hint">
+            Your account can be signed in on up to 3 devices at once. Log out the others
+            if you signed in somewhere you no longer use, or if you hit the limit.
+          </p>
+          <ErrorMessage error={devicesError} />
+          {devicesMessage ? <div className="alert-success-clean">{devicesMessage}</div> : null}
+          <div className="form-actions-clean">
+            <button
+              type="button"
+              className="btn-cancel"
+              disabled={devicesBusy}
+              onClick={logoutOtherDevices}
+            >
+              <LogOut size={16} />
+              <span>{devicesBusy ? "Logging out…" : "Log out other devices"}</span>
+            </button>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
