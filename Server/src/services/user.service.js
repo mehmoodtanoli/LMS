@@ -10,6 +10,7 @@ import {
 } from "../utils/validators.js";
 import { recordAuditLog } from "../utils/audit.js";
 import { assertActiveUserCapacity } from "./plan-limits.js";
+import { revokeAllSessions } from "./session.service.js";
 
 const VALID_ROLES = ["SUPERADMIN", "SUPPORT_STAFF", "LAB_ADMIN", "LAB_TECH"];
 const PRIVILEGED_ROLES = ["SUPERADMIN", "LAB_ADMIN"];
@@ -405,6 +406,10 @@ async function updateUser({ actor, userId, data }) {
         select: userSelect,
       });
 
+      if (updateData.passwordHash) {
+        await revokeAllSessions(userId, tx);
+      }
+
       await recordAuditLog({
         laboratoryId: updated.laboratoryId,
         userId: actor?.id,
@@ -473,6 +478,10 @@ async function setUserStatus({ actor, userId, isActive }) {
         select: userSelect,
       });
 
+      if (!isActive) {
+        await revokeAllSessions(target.id, tx);
+      }
+
       await recordAuditLog({
         laboratoryId: activeUser.laboratoryId,
         userId: actor?.id,
@@ -518,6 +527,8 @@ async function resetUserPassword({ actor, userId, now = new Date() }) {
       data: { passwordHash, passwordChangedAt, mustChangePassword: true },
       select: userSelect,
     });
+
+    await revokeAllSessions(target.id, tx);
 
     await recordAuditLog({
       laboratoryId: updated.laboratoryId,

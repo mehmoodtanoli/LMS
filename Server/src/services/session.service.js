@@ -21,7 +21,7 @@ async function createSession({ sessionId, userId, token, meta }) {
   const expiresAt = getTokenExpiration(token);
 
   return prisma.$transaction(async (tx) => {
-    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${userId}::text)::bigint)`;
+ await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${userId}::text)::bigint)`;
 
     const now = new Date();
     const activeSessionCount = await tx.userSession.count({
@@ -95,6 +95,16 @@ async function revokeSession(sessionId, userId) {
   });
 }
 
+// Admin password changes and deactivation end every device's session. Without this the
+// kicked devices keep counting toward SESSION_LIMIT until they idle out (8h), locking the
+// user out of logging in again.
+async function revokeAllSessions(userId, db = prisma) {
+  await db.userSession.updateMany({
+    where: { userId, revokedAt: null },
+    data: { revokedAt: new Date() },
+  });
+}
+
 async function rotateSessionsAfterPasswordChange({ userId, sessionId, token }) {
   const expiresAt = getTokenExpiration(token);
   const now = new Date();
@@ -122,5 +132,6 @@ export {
   createSession,
   assertSessionActive,
   revokeSession,
+  revokeAllSessions,
   rotateSessionsAfterPasswordChange,
 };
