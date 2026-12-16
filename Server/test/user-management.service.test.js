@@ -7,6 +7,7 @@ import {
   getUserById,
   updateUser,
   setUserStatus,
+  resetUserPassword,
 } from "../src/services/user.service.js";
 
 const labA = "00000000-0000-0000-0000-000000000001";
@@ -282,5 +283,26 @@ test("SUPERADMIN cannot disable self or another SUPERADMIN", async () => {
     );
   } finally {
     Object.assign(prisma.user, originals);
+  }
+});
+
+test("resetUserPassword ends every session of the user so the 3-device limit frees up", async () => {
+  const originalFindUnique = prisma.user.findUnique;
+  const originalTransaction = prisma.$transaction;
+  const revoked = [];
+  prisma.user.findUnique = async () => ({ id: userA, email: "staff@example.test", role: "LAB_TECH", laboratoryId: labA });
+  prisma.$transaction = async (callback) =>
+    callback({
+      user: { update: async () => selectedUser() },
+      userSession: { updateMany: async (args) => { revoked.push(args); return { count: 3 }; } },
+      auditLog: { create: async () => ({}) },
+    });
+  try {
+    await resetUserPassword({ actor: superadmin, userId: userA });
+    assert.equal(revoked.length, 1);
+    assert.deepEqual(revoked[0].where, { userId: userA, revokedAt: null });
+  } finally {
+    prisma.user.findUnique = originalFindUnique;
+    prisma.$transaction = originalTransaction;
   }
 });
