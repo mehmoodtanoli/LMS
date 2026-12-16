@@ -21,7 +21,7 @@ async function createSession({ sessionId, userId, token, meta }) {
   const expiresAt = getTokenExpiration(token);
 
   return prisma.$transaction(async (tx) => {
-    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${userId}::text)::bigint)`;
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${userId}::text)::bigint)`;
 
     const now = new Date();
     const activeSessionCount = await tx.userSession.count({
