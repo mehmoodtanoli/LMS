@@ -90,8 +90,9 @@ function buildTestData(data) {
       testData.price = 0;
     } else {
       const numericPrice = Number(data.price);
-      if (!Number.isFinite(numericPrice) || numericPrice < 0) {
-        throw new ApiError(400, "price must be a non-negative number.", {
+      // price is Decimal(12, 2) in the database; larger values crash the insert with a 500.
+      if (!Number.isFinite(numericPrice) || numericPrice < 0 || numericPrice > 9999999999.99) {
+        throw new ApiError(400, "price must be between 0 and 9,999,999,999.99.", {
           field: "price",
         });
       }

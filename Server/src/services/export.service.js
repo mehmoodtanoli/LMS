@@ -171,7 +171,7 @@ const DATASETS = {
 
   "order-items": {
     label: "Order Items",
-    description: "Individual tests ordered, with the price charged. Filtered by order date.",
+    description: "Individual tests ordered, with the test price. Filtered by order date.",
     dateFiltered: true,
     model: "orderedTestItem",
     where: (labId, range) => ({
@@ -183,14 +183,15 @@ const DATASETS = {
       price: true,
       notes: true,
       createdAt: true,
-      testDefinition: { select: { code: true, name: true } },
+      testDefinition: { select: { code: true, name: true, price: true } },
     },
     columns: [
       { header: "Order Item ID", value: (r) => r.id },
       { header: "Order ID", value: (r) => r.orderId },
       { header: "Test Code", value: (r) => r.testDefinition?.code },
       { header: "Test Name", value: (r) => r.testDefinition?.name },
-      { header: "Price", value: (r) => r.price },
+      // Newer items store 0 (bill totals are set by hand); use the catalog price then.
+      { header: "Price", value: (r) => (Number(r.price) > 0 ? r.price : r.testDefinition?.price) },
       { header: "Notes", value: (r) => r.notes },
       { header: "Created At (PKT)", value: (r) => r.createdAt },
     ],

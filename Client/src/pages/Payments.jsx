@@ -15,6 +15,12 @@ function getInitials(name) {
   return parts[0].slice(0, 2).toUpperCase();
 }
 
+// Orders since the billing rework store price 0 on each item (the bill total is set by
+// hand), so fall back to the test's catalog price; older orders kept a real snapshot.
+function itemPrice(item) {
+  return Number(item.price) > 0 ? item.price : item.testDefinition?.price;
+}
+
 function formatAmount(value) {
   const amount = Number(value);
   return value === null || value === undefined || !Number.isFinite(amount)
@@ -784,11 +790,7 @@ export default function Payments() {
                   {item.testDefinition?.code ? `${item.testDefinition.code} - ` : ""}
                   {item.testDefinition?.name || "Diagnostic test"}
                 </span>
-                <strong>
-                  {item.price === null || item.price === undefined || formatAmount(item.price) === "—"
-                    ? "Unavailable"
-                    : formatAmount(item.price)}
-                </strong>
+                <strong>{formatAmount(itemPrice(item))}</strong>
               </div>
             ))}
           </div>
