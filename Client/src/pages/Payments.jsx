@@ -4,8 +4,24 @@ import { ordersApi, paymentsApi } from "../api/resources";
 import { apiError } from "../api/client";
 import { trackAnalyticsEvent } from "../analytics";
 import { useAuth } from "../auth/AuthContext";
-import { Empty, ErrorMessage, Loading, date, patientName } from "../components/Common";
-import { Plus, CreditCard, Search, X, Check, ArrowDownLeft, Clock, AlertCircle, Printer } from "lucide-react";
+import {
+  Empty,
+  ErrorMessage,
+  Loading,
+  date,
+  patientName,
+} from "../components/Common";
+import {
+  Plus,
+  CreditCard,
+  Search,
+  X,
+  Check,
+  ArrowDownLeft,
+  Clock,
+  AlertCircle,
+  Printer,
+} from "lucide-react";
 import { orderCode } from "../utils/orderCode";
 
 function getInitials(name) {
@@ -28,11 +44,43 @@ function formatAmount(value) {
     : `Rs ${amount.toFixed(2)}`;
 }
 
+const PAYMENT_STATUS_LABELS = {
+  PAID: "Paid",
+  PARTIALLY_PAID: "Partially paid",
+  PENDING: "Pending",
+  REFUNDED: "Refunded",
+};
+
+function paymentStatusClass(status) {
+  if (status === "PAID") return "status-badge-finalized";
+  if (status === "PARTIALLY_PAID") return "status-badge-inprogress";
+  return "status-badge-pending";
+}
+
+function useIsMobile(maxWidth = 768) {
+  const query = `(max-width: ${maxWidth}px)`;
+  const [isMobile, setIsMobile] = useState(
+    () => typeof window !== "undefined" && window.matchMedia(query).matches,
+  );
+
+  useEffect(() => {
+    const mq = window.matchMedia(query);
+    const onChange = (e) => setIsMobile(e.matches);
+    setIsMobile(mq.matches);
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, [query]);
+
+  return isMobile;
+}
+
 export default function Payments() {
   const { user } = useAuth();
+  const isMobile = useIsMobile();
   const [searchParams, setSearchParams] = useSearchParams();
   const orderId = searchParams.get("orderId");
-  const canRecordPayments = user?.role === "LAB_ADMIN" || user?.role === "SUPERADMIN";
+  const canRecordPayments =
+    user?.role === "LAB_ADMIN" || user?.role === "SUPERADMIN";
   const canFinalizeBills = user?.role === "LAB_ADMIN";
   const [payments, setPayments] = useState([]);
   const [orders, setOrders] = useState([]);
@@ -58,10 +106,7 @@ export default function Payments() {
 
   const load = () => {
     setLoading(true);
-    Promise.all([
-      paymentsApi.listAll(),
-      ordersApi.listAll(),
-    ])
+    Promise.all([paymentsApi.listAll(), ordersApi.listAll()])
       .then(([p, o]) => {
         setPayments(p.data.payments || []);
         setOrders(o.data.orders || []);
@@ -116,8 +161,15 @@ export default function Payments() {
           adjustmentReason: "",
         }));
       }
-      if (billing && billing.remainingAmount !== null && billing.remainingAmount > 0) {
-        setForm((prev) => ({ ...prev, amount: String(billing.remainingAmount) }));
+      if (
+        billing &&
+        billing.remainingAmount !== null &&
+        billing.remainingAmount > 0
+      ) {
+        setForm((prev) => ({
+          ...prev,
+          amount: String(billing.remainingAmount),
+        }));
       }
     } catch (err) {
       setError(apiError(err));
@@ -161,10 +213,7 @@ export default function Payments() {
     for (const payment of payments) {
       if (payment.status !== "PAID") continue;
       const id = payment.orderId || payment.order?.id;
-      amounts.set(
-        id,
-        (amounts.get(id) || 0) + Number(payment.amount || 0),
-      );
+      amounts.set(id, (amounts.get(id) || 0) + Number(payment.amount || 0));
     }
     return amounts;
   }, [payments]);
@@ -176,15 +225,20 @@ export default function Payments() {
         if (order.status === "CANCELLED") return false;
         const totalAmount = Number(order.totalAmount);
         const paid = paidByOrder.get(order.id) || 0;
-        const isUnbilled = order.totalAmount === null || order.totalAmount === undefined;
+        const isUnbilled =
+          order.totalAmount === null || order.totalAmount === undefined;
         if (!isUnbilled && totalAmount - paid <= 0) return false;
-        return !query || patientName(order.patient).toLowerCase().includes(query);
+        return (
+          !query || patientName(order.patient).toLowerCase().includes(query)
+        );
       })
       .sort((a, b) => {
         const aDue = a.totalAmount !== null && a.totalAmount !== undefined;
         const bDue = b.totalAmount !== null && b.totalAmount !== undefined;
-        const aRemaining = Number(a.totalAmount || 0) - (paidByOrder.get(a.id) || 0);
-        const bRemaining = Number(b.totalAmount || 0) - (paidByOrder.get(b.id) || 0);
+        const aRemaining =
+          Number(a.totalAmount || 0) - (paidByOrder.get(a.id) || 0);
+        const bRemaining =
+          Number(b.totalAmount || 0) - (paidByOrder.get(b.id) || 0);
         const aHasDue = aDue && aRemaining > 0;
         const bHasDue = bDue && bRemaining > 0;
         if (aHasDue !== bHasDue) return aHasDue ? -1 : 1;
@@ -192,7 +246,10 @@ export default function Payments() {
         return aHasDue ? createdDifference : -createdDifference;
       });
     const selectedOrder = orders.find((order) => order.id === form.orderId);
-    if (selectedOrder && !availableOrders.some((order) => order.id === selectedOrder.id)) {
+    if (
+      selectedOrder &&
+      !availableOrders.some((order) => order.id === selectedOrder.id)
+    ) {
       return [selectedOrder, ...availableOrders];
     }
     return availableOrders;
@@ -216,7 +273,9 @@ export default function Payments() {
         ...(selectedBilling?.totalAmount === null
           ? {
               orderTotalAmount: Number(form.orderTotalAmount),
-              ...(billDiffers ? { adjustmentReason: form.adjustmentReason.trim() } : {}),
+              ...(billDiffers
+                ? { adjustmentReason: form.adjustmentReason.trim() }
+                : {}),
             }
           : {}),
         amount: Number(form.amount),
@@ -254,7 +313,9 @@ export default function Payments() {
     try {
       const response = await ordersApi.finalizeBill(form.orderId, {
         totalAmount: Number(form.orderTotalAmount),
-        ...(billDiffers ? { adjustmentReason: form.adjustmentReason.trim() } : {}),
+        ...(billDiffers
+          ? { adjustmentReason: form.adjustmentReason.trim() }
+          : {}),
       });
       setSelectedBilling(response.data.billing);
       setForm((prev) => ({ ...prev, orderTotalAmount: "" }));
@@ -277,9 +338,16 @@ export default function Payments() {
   // (Payment rows are receipts and are always PAID, so dues come from orders.)
   const totalPending = useMemo(() => {
     return orders
-      .filter((o) => o.status !== "CANCELLED" && o.totalAmount !== null && o.totalAmount !== undefined)
+      .filter(
+        (o) =>
+          o.status !== "CANCELLED" &&
+          o.totalAmount !== null &&
+          o.totalAmount !== undefined,
+      )
       .reduce(
-        (sum, o) => sum + Math.max(0, Number(o.totalAmount) - (paidByOrder.get(o.id) || 0)),
+        (sum, o) =>
+          sum +
+          Math.max(0, Number(o.totalAmount) - (paidByOrder.get(o.id) || 0)),
         0,
       );
   }, [orders, paidByOrder]);
@@ -287,7 +355,6 @@ export default function Payments() {
   // Filtered payments
   const filteredPayments = useMemo(() => {
     return payments.filter((p) => {
-
       if (!search.trim()) return true;
       const q = search.toLowerCase();
       const pName = patientName(p.order?.patient).toLowerCase();
@@ -301,7 +368,9 @@ export default function Payments() {
       <header className="page-header-simple">
         <div>
           <h1 className="page-title">Payments</h1>
-          <p className="page-subtitle">Track receipts, pending billing, and invoices</p>
+          <p className="page-subtitle">
+            Track receipts, pending billing, and invoices
+          </p>
         </div>
 
         <button
@@ -367,87 +436,191 @@ export default function Payments() {
             onChange={(e) => setSearch(e.target.value)}
           />
         </div>
-
       </div>
 
-      {/* Table */}
+      {/* Table (desktop) / compact rows (phone) */}
       {loading ? (
         <Loading text="Loading payments…" />
       ) : filteredPayments.length ? (
-        <div className="table-card">
-          <table className="clean-table">
-            <thead>
-              <tr>
-                <th>Patient</th>
-                <th>Order Ref</th>
-                <th>Amount</th>
-                <th>Status</th>
-                <th>Paid Date</th>
-                <th>Notes</th>
-                <th>Receipt</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredPayments.map((payment) => {
-                const pName = patientName(payment.order?.patient);
-                const initials = getInitials(pName);
-                const paymentOrderCode = orderCode(payment.order);
+        isMobile ? (
+          <ul
+            style={{
+              listStyle: "none",
+              margin: 0,
+              padding: 0,
+              background: "#fff",
+              border: "1px solid #e2e8f0",
+              borderRadius: "12px",
+              overflow: "hidden",
+            }}
+          >
+            {filteredPayments.map((payment, index) => {
+              const pName = patientName(payment.order?.patient);
+              const initials = getInitials(pName);
+              const paymentOrderCode = orderCode(payment.order);
 
-                return (
-                  <tr key={payment.id}>
-                    <td className="cell-patient">
-                      <div className="patient-avatar-box">
-                        <span className="patient-avatar-circle">{initials}</span>
-                        <div className="patient-info">
-                          <span className="patient-name">{pName}</span>
-                          {payment.order?.patient?.cnic && (
-                            <span className="patient-cnic">{payment.order.patient.cnic}</span>
-                          )}
+              return (
+                <li
+                  key={payment.id}
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "10px",
+                    padding: "8px 12px",
+                    borderTop: index === 0 ? "none" : "1px solid #e2e8f0",
+                  }}
+                >
+                  <span
+                    className="patient-avatar-circle"
+                    style={{
+                      width: "28px",
+                      height: "28px",
+                      fontSize: "11px",
+                      flexShrink: 0,
+                    }}
+                  >
+                    {initials}
+                  </span>
+
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div
+                      style={{
+                        fontSize: "13px",
+                        fontWeight: 600,
+                        color: "#1e293b",
+                        whiteSpace: "nowrap",
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
+                      }}
+                    >
+                      {pName}
+                    </div>
+                    <div
+                      style={{
+                        fontSize: "11px",
+                        color: "#64748b",
+                        whiteSpace: "nowrap",
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
+                      }}
+                    >
+                      {paymentOrderCode} · {date(payment.paidAt)}
+                    </div>
+                  </div>
+
+                  <div style={{ textAlign: "right", flexShrink: 0 }}>
+                    <div
+                      style={{
+                        fontSize: "13px",
+                        fontWeight: 600,
+                        color: "#1e293b",
+                      }}
+                    >
+                      Rs {Number(payment.amount || 0).toLocaleString()}
+                    </div>
+                    <span
+                      className={`status-pill ${paymentStatusClass(payment.status)}`}
+                      style={{ fontSize: "11px", padding: "1px 8px" }}
+                    >
+                      {PAYMENT_STATUS_LABELS[payment.status] || payment.status}
+                    </span>
+                  </div>
+
+                  <button
+                    type="button"
+                    aria-label="Print receipt"
+                    onClick={() => handlePrint(payment)}
+                    style={{
+                      background: "none",
+                      border: "none",
+                      padding: "6px",
+                      color: "#64748b",
+                      cursor: "pointer",
+                      display: "flex",
+                      flexShrink: 0,
+                    }}
+                  >
+                    <Printer size={16} />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <div className="table-card">
+            <table className="clean-table">
+              <thead>
+                <tr>
+                  <th>Patient</th>
+                  <th>Order Ref</th>
+                  <th>Amount</th>
+                  <th>Status</th>
+                  <th>Paid Date</th>
+                  <th>Notes</th>
+                  <th>Receipt</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredPayments.map((payment) => {
+                  const pName = patientName(payment.order?.patient);
+                  const initials = getInitials(pName);
+                  const paymentOrderCode = orderCode(payment.order);
+
+                  return (
+                    <tr key={payment.id}>
+                      <td className="cell-patient">
+                        <div className="patient-avatar-box">
+                          <span className="patient-avatar-circle">
+                            {initials}
+                          </span>
+                          <div className="patient-info">
+                            <span className="patient-name">{pName}</span>
+                            {payment.order?.patient?.cnic && (
+                              <span className="patient-cnic">
+                                {payment.order.patient.cnic}
+                              </span>
+                            )}
+                          </div>
                         </div>
-                      </div>
-                    </td>
+                      </td>
 
-                    <td className="cell-order-num">{paymentOrderCode}</td>
+                      <td className="cell-order-num">{paymentOrderCode}</td>
 
-                    <td className="cell-amount">
-                      <span className="amount-val">
-                        Rs {Number(payment.amount || 0).toLocaleString()}
-                      </span>
-                    </td>
+                      <td className="cell-amount">
+                        <span className="amount-val">
+                          Rs {Number(payment.amount || 0).toLocaleString()}
+                        </span>
+                      </td>
 
-                    <td className="cell-status">
-                      <span
-                        className={`status-pill ${
-                          payment.status === "PAID"
-                            ? "status-badge-finalized"
-                            : payment.status === "PARTIALLY_PAID"
-                            ? "status-badge-inprogress"
-                            : "status-badge-pending"
-                        }`}
-                      >
-                        {{ PAID: "Paid", PARTIALLY_PAID: "Partially paid", PENDING: "Pending", REFUNDED: "Refunded" }[payment.status] || payment.status}
-                      </span>
-                    </td>
+                      <td className="cell-status">
+                        <span
+                          className={`status-pill ${paymentStatusClass(payment.status)}`}
+                        >
+                          {PAYMENT_STATUS_LABELS[payment.status] ||
+                            payment.status}
+                        </span>
+                      </td>
 
-                    <td className="cell-created">{date(payment.paidAt)}</td>
+                      <td className="cell-created">{date(payment.paidAt)}</td>
 
-                    <td className="cell-doctor">{payment.notes || "—"}</td>
-                    <td>
-                      <button
-                        type="button"
-                        className="btn-print-action receipt-print-action"
-                        onClick={() => handlePrint(payment)}
-                      >
-                        <Printer size={14} />
-                        <span>Print receipt</span>
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+                      <td className="cell-doctor">{payment.notes || "—"}</td>
+                      <td>
+                        <button
+                          type="button"
+                          className="btn-print-action receipt-print-action"
+                          onClick={() => handlePrint(payment)}
+                        >
+                          <Printer size={14} />
+                          <span>Print receipt</span>
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )
       ) : (
         <Empty>No payment records found.</Empty>
       )}
@@ -497,16 +670,18 @@ export default function Payments() {
                   {orderOptions.map((o) => {
                     const name = patientName(o.patient);
                     const code = orderCode(o);
-                    const isUnbilled = o.totalAmount === null || o.totalAmount === undefined;
+                    const isUnbilled =
+                      o.totalAmount === null || o.totalAmount === undefined;
                     const paid = paidByOrder.get(o.id) || 0;
                     const remaining = Number(o.totalAmount || 0) - paid;
-                    const state = o.status === "CANCELLED"
-                      ? "Cancelled"
-                      : isUnbilled
-                      ? "Not billed"
-                      : remaining <= 0
-                      ? "Paid in full"
-                      : `Due Rs ${Number(remaining.toFixed(2)).toLocaleString()}`;
+                    const state =
+                      o.status === "CANCELLED"
+                        ? "Cancelled"
+                        : isUnbilled
+                          ? "Not billed"
+                          : remaining <= 0
+                            ? "Paid in full"
+                            : `Due Rs ${Number(remaining.toFixed(2)).toLocaleString()}`;
                     return (
                       <option key={o.id} value={o.id}>
                         {code} · {name} · {state}
@@ -518,7 +693,13 @@ export default function Payments() {
 
               {/* Dynamic Billing Summary Box (Fixes A3, Rule 1) */}
               {loadingBilling && (
-                <div style={{ fontSize: "0.85rem", color: "#64748b", margin: "8px 0" }}>
+                <div
+                  style={{
+                    fontSize: "0.85rem",
+                    color: "#64748b",
+                    margin: "8px 0",
+                  }}
+                >
                   Calculating order billing and balance…
                 </div>
               )}
@@ -534,7 +715,13 @@ export default function Payments() {
                     fontSize: "0.86rem",
                   }}
                 >
-                  <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "4px" }}>
+                  <div
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      marginBottom: "4px",
+                    }}
+                  >
                     <span style={{ color: "#64748b" }}>Final Bill Amount:</span>
                     <strong>
                       {selectedBilling.totalAmount === null
@@ -542,7 +729,13 @@ export default function Payments() {
                         : `Rs ${Number(selectedBilling.totalAmount).toLocaleString()}`}
                     </strong>
                   </div>
-                  <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "4px" }}>
+                  <div
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      marginBottom: "4px",
+                    }}
+                  >
                     <span style={{ color: "#64748b" }}>Already Paid:</span>
                     <span style={{ color: "#16a34a", fontWeight: 600 }}>
                       Rs {selectedBilling.paidAmount.toLocaleString()}
@@ -557,10 +750,16 @@ export default function Payments() {
                       marginTop: "6px",
                     }}
                   >
-                    <span style={{ fontWeight: 600, color: "#1e293b" }}>Remaining Balance:</span>
+                    <span style={{ fontWeight: 600, color: "#1e293b" }}>
+                      Remaining Balance:
+                    </span>
                     <strong
                       style={{
-                        color: selectedBilling.remainingAmount === null || selectedBilling.remainingAmount > 0 ? "#dc2626" : "#16a34a",
+                        color:
+                          selectedBilling.remainingAmount === null ||
+                          selectedBilling.remainingAmount > 0
+                            ? "#dc2626"
+                            : "#16a34a",
                         fontSize: "0.95rem",
                       }}
                     >
@@ -569,22 +768,23 @@ export default function Payments() {
                         : `Rs ${Number(selectedBilling.remainingAmount).toLocaleString()}`}
                     </strong>
                   </div>
-                  {selectedBilling.remainingAmount !== null && selectedBilling.remainingAmount <= 0 && (
-                    <div
-                      style={{
-                        marginTop: "8px",
-                        display: "flex",
-                        alignItems: "center",
-                        gap: "6px",
-                        color: "#16a34a",
-                        fontWeight: 600,
-                        fontSize: "0.82rem",
-                      }}
-                    >
-                      <Check size={14} />
-                      <span>This order has already been paid in full.</span>
-                    </div>
-                  )}
+                  {selectedBilling.remainingAmount !== null &&
+                    selectedBilling.remainingAmount <= 0 && (
+                      <div
+                        style={{
+                          marginTop: "8px",
+                          display: "flex",
+                          alignItems: "center",
+                          gap: "6px",
+                          color: "#16a34a",
+                          fontWeight: 600,
+                          fontSize: "0.82rem",
+                        }}
+                      >
+                        <Check size={14} />
+                        <span>This order has already been paid in full.</span>
+                      </div>
+                    )}
 
                   {selectedBilling?.payments?.length > 0 && (
                     <div className="form-group-clean">
@@ -593,83 +793,118 @@ export default function Payments() {
                         {selectedBilling.payments.map((payment) => (
                           <div
                             key={payment.id}
-                            style={{ display: "flex", justifyContent: "space-between", color: "#475569" }}
+                            style={{
+                              display: "flex",
+                              justifyContent: "space-between",
+                              color: "#475569",
+                            }}
                           >
-                            <span>{date(payment.paidAt)} · {payment.method || "CASH"}</span>
-                            <strong>Rs {Number(payment.amount).toLocaleString()}</strong>
+                            <span>
+                              {date(payment.paidAt)} ·{" "}
+                              {payment.method || "CASH"}
+                            </span>
+                            <strong>
+                              Rs {Number(payment.amount).toLocaleString()}
+                            </strong>
                           </div>
                         ))}
                       </div>
                     </div>
                   )}
 
-                  {selectedBilling?.totalAmount === null && canRecordPayments && (
-                    <div className="form-group-clean">
-                      <label>
-                        Total Bill Amount (Rs) <span className="required-star">*</span>
-                      </label>
-                      <input
-                        type="number"
-                        required
-                        min="0.01"
-                        step="0.01"
-                        value={form.orderTotalAmount}
-                        onChange={(e) => setForm({ ...form, orderTotalAmount: e.target.value })}
-                        placeholder="Enter the final bill amount"
-                      />
-                      {selectedBilling.catalogTotal > 0 && (
-                        <span className="field-hint">
-                          Test prices total Rs {selectedBilling.catalogTotal}
-                        </span>
-                      )}
-                      {billDiffers && (
-                        <>
-                          <label htmlFor="bill-adjustment-reason" style={{ marginTop: "8px" }}>
-                            Reason for different amount <span className="required-star">*</span>
-                          </label>
-                          <input
-                            id="bill-adjustment-reason"
-                            required
-                            value={form.adjustmentReason}
-                            onChange={(e) => setForm({ ...form, adjustmentReason: e.target.value })}
-                            placeholder="e.g. 10% staff discount, home collection charge"
-                          />
-                        </>
-                      )}
-                      {canFinalizeBills && (
-                        <button
-                          type="button"
-                          className="btn-primary-action"
-                          disabled={
-                            submitting ||
-                            !form.orderTotalAmount ||
-                            (billDiffers && !form.adjustmentReason.trim())
+                  {selectedBilling?.totalAmount === null &&
+                    canRecordPayments && (
+                      <div className="form-group-clean">
+                        <label>
+                          Total Bill Amount (Rs){" "}
+                          <span className="required-star">*</span>
+                        </label>
+                        <input
+                          type="number"
+                          required
+                          min="0.01"
+                          step="0.01"
+                          value={form.orderTotalAmount}
+                          onChange={(e) =>
+                            setForm({
+                              ...form,
+                              orderTotalAmount: e.target.value,
+                            })
                           }
-                          onClick={finalizeBill}
-                          style={{ marginTop: "8px" }}
-                        >
-                          {submitting ? "Finalizing…" : "Finalize Bill Without Payment"}
-                        </button>
-                      )}
-                    </div>
-                  )}
+                          placeholder="Enter the final bill amount"
+                        />
+                        {selectedBilling.catalogTotal > 0 && (
+                          <span className="field-hint">
+                            Test prices total Rs {selectedBilling.catalogTotal}
+                          </span>
+                        )}
+                        {billDiffers && (
+                          <>
+                            <label
+                              htmlFor="bill-adjustment-reason"
+                              style={{ marginTop: "8px" }}
+                            >
+                              Reason for different amount{" "}
+                              <span className="required-star">*</span>
+                            </label>
+                            <input
+                              id="bill-adjustment-reason"
+                              required
+                              value={form.adjustmentReason}
+                              onChange={(e) =>
+                                setForm({
+                                  ...form,
+                                  adjustmentReason: e.target.value,
+                                })
+                              }
+                              placeholder="e.g. 10% staff discount, home collection charge"
+                            />
+                          </>
+                        )}
+                        {canFinalizeBills && (
+                          <button
+                            type="button"
+                            className="btn-primary-action"
+                            disabled={
+                              submitting ||
+                              !form.orderTotalAmount ||
+                              (billDiffers && !form.adjustmentReason.trim())
+                            }
+                            onClick={finalizeBill}
+                            style={{ marginTop: "8px" }}
+                          >
+                            {submitting
+                              ? "Finalizing…"
+                              : "Finalize Bill Without Payment"}
+                          </button>
+                        )}
+                      </div>
+                    )}
                 </div>
               )}
 
               <div className="form-group-clean">
                 <label>
-                  Payment Amount (Rs) {canRecordPayments && <span className="required-star">*</span>}
+                  Payment Amount (Rs){" "}
+                  {canRecordPayments && (
+                    <span className="required-star">*</span>
+                  )}
                 </label>
                 <input
                   type="number"
                   required={canRecordPayments}
                   disabled={
                     !canRecordPayments ||
-                    (selectedBilling && selectedBilling.remainingAmount !== null &&
+                    (selectedBilling &&
+                      selectedBilling.remainingAmount !== null &&
                       selectedBilling.remainingAmount <= 0)
                   }
                   min="0.01"
-                  max={selectedBilling?.remainingAmount !== null ? selectedBilling?.remainingAmount : undefined}
+                  max={
+                    selectedBilling?.remainingAmount !== null
+                      ? selectedBilling?.remainingAmount
+                      : undefined
+                  }
                   step="0.01"
                   placeholder="e.g. 1500"
                   value={form.amount}
@@ -677,7 +912,8 @@ export default function Payments() {
                 />
                 {selectedBilling && selectedBilling.remainingAmount > 0 && (
                   <span className="field-hint">
-                    Maximum payable amount capped at remaining balance of Rs {selectedBilling.remainingAmount}
+                    Maximum payable amount capped at remaining balance of Rs{" "}
+                    {selectedBilling.remainingAmount}
                   </span>
                 )}
               </div>
@@ -688,7 +924,8 @@ export default function Payments() {
                   value={form.method}
                   disabled={
                     !canRecordPayments ||
-                    (selectedBilling && selectedBilling.remainingAmount !== null &&
+                    (selectedBilling &&
+                      selectedBilling.remainingAmount !== null &&
                       selectedBilling.remainingAmount <= 0)
                   }
                   onChange={(e) => setForm({ ...form, method: e.target.value })}
@@ -706,7 +943,8 @@ export default function Payments() {
                   type="date"
                   disabled={
                     !canRecordPayments ||
-                    (selectedBilling && selectedBilling.remainingAmount !== null &&
+                    (selectedBilling &&
+                      selectedBilling.remainingAmount !== null &&
                       selectedBilling.remainingAmount <= 0)
                   }
                   value={form.paidAt}
@@ -721,7 +959,8 @@ export default function Payments() {
                   placeholder="e.g. Paid in cash at reception"
                   disabled={
                     !canRecordPayments ||
-                    (selectedBilling && selectedBilling.remainingAmount !== null &&
+                    (selectedBilling &&
+                      selectedBilling.remainingAmount !== null &&
                       selectedBilling.remainingAmount <= 0)
                   }
                   value={form.notes}
@@ -730,13 +969,15 @@ export default function Payments() {
               </div>
 
               <div className="modal-actions-clean">
-                {canRecordPayments && <button
-                  type="button"
-                  className="btn-cancel"
-                  onClick={closeModal}
-                >
-                  Cancel
-                </button>}
+                {canRecordPayments && (
+                  <button
+                    type="button"
+                    className="btn-cancel"
+                    onClick={closeModal}
+                  >
+                    Cancel
+                  </button>
+                )}
                 <button
                   type="submit"
                   className="btn-primary-action"
@@ -761,10 +1002,16 @@ export default function Payments() {
         <section className="thermal-receipt" aria-label="Payment receipt">
           <header className="thermal-receipt-header">
             <h1>{printReceipt.payment.laboratory?.name || "Laboratory"}</h1>
-            {printReceipt.payment.laboratory?.address && <p>{printReceipt.payment.laboratory.address}</p>}
-            {(printReceipt.payment.laboratory?.phone || printReceipt.payment.laboratory?.email) && (
+            {printReceipt.payment.laboratory?.address && (
+              <p>{printReceipt.payment.laboratory.address}</p>
+            )}
+            {(printReceipt.payment.laboratory?.phone ||
+              printReceipt.payment.laboratory?.email) && (
               <p>
-                {[printReceipt.payment.laboratory.phone, printReceipt.payment.laboratory.email]
+                {[
+                  printReceipt.payment.laboratory.phone,
+                  printReceipt.payment.laboratory.email,
+                ]
                   .filter(Boolean)
                   .join(" · ")}
               </p>
@@ -773,44 +1020,90 @@ export default function Payments() {
           </header>
 
           <div className="thermal-receipt-meta">
-            <div><span>Receipt Ref</span><strong>{printReceipt.payment.id.slice(0, 8).toUpperCase()}</strong></div>
-            <div><span>Date &amp; Time</span><strong>{new Date(printReceipt.payment.paidAt).toLocaleString()}</strong></div>
-            <div><span>Patient</span><strong>{patientName(printReceipt.payment.order?.patient)}</strong></div>
-            <div><span>Identifier</span><strong>{printReceipt.payment.order?.patient?.cnic || "—"}</strong></div>
-            <div><span>Order Ref</span><strong>{orderCode(printReceipt.payment.order)}</strong></div>
+            <div>
+              <span>Receipt Ref</span>
+              <strong>
+                {printReceipt.payment.id.slice(0, 8).toUpperCase()}
+              </strong>
+            </div>
+            <div>
+              <span>Date &amp; Time</span>
+              <strong>
+                {new Date(printReceipt.payment.paidAt).toLocaleString()}
+              </strong>
+            </div>
+            <div>
+              <span>Patient</span>
+              <strong>
+                {patientName(printReceipt.payment.order?.patient)}
+              </strong>
+            </div>
+            <div>
+              <span>Identifier</span>
+              <strong>
+                {printReceipt.payment.order?.patient?.cnic || "—"}
+              </strong>
+            </div>
+            <div>
+              <span>Order Ref</span>
+              <strong>{orderCode(printReceipt.payment.order)}</strong>
+            </div>
           </div>
 
           <div className="thermal-receipt-items">
             <div className="thermal-receipt-items-heading">
-              <span>Ordered test</span><span>Price</span>
+              <span>Ordered test</span>
+              <span>Price</span>
             </div>
-            {(printReceipt.payment.order?.orderedTestItems || []).map((item) => (
-              <div className="thermal-receipt-line" key={item.id}>
-                <span>
-                  {item.testDefinition?.code ? `${item.testDefinition.code} - ` : ""}
-                  {item.testDefinition?.name || "Diagnostic test"}
-                </span>
-                <strong>{formatAmount(itemPrice(item))}</strong>
-              </div>
-            ))}
+            {(printReceipt.payment.order?.orderedTestItems || []).map((item) => {
+              const price = formatAmount(itemPrice(item));
+              return (
+                <div className="thermal-receipt-line" key={item.id}>
+                  <span>
+                    {item.testDefinition?.code ? `${item.testDefinition.code} - ` : ""}
+                    {item.testDefinition?.name || "Diagnostic test"}
+                  </span>
+                  <strong>{price === "—" ? "Unavailable" : price}</strong>
+                </div>
+              );
+            })}
           </div>
 
           <div className="thermal-receipt-totals">
-            <div><span>Finalized bill</span><strong>{formatAmount(printReceipt.billing.totalAmount)}</strong></div>
-            <div><span>This payment</span><strong>{formatAmount(printReceipt.payment.amount)}</strong></div>
-            <div><span>Total paid</span><strong>{formatAmount(printReceipt.billing.paidAmount)}</strong></div>
-            <div><span>Remaining balance</span><strong>{formatAmount(printReceipt.billing.remainingAmount)}</strong></div>
-            <div><span>Payment method</span><strong>{printReceipt.payment.method || "CASH"}</strong></div>
+            <div>
+              <span>Finalized bill</span>
+              <strong>{formatAmount(printReceipt.billing.totalAmount)}</strong>
+            </div>
+            <div>
+              <span>This payment</span>
+              <strong>{formatAmount(printReceipt.payment.amount)}</strong>
+            </div>
+            <div>
+              <span>Total paid</span>
+              <strong>{formatAmount(printReceipt.billing.paidAmount)}</strong>
+            </div>
+            <div>
+              <span>Remaining balance</span>
+              <strong>
+                {formatAmount(printReceipt.billing.remainingAmount)}
+              </strong>
+            </div>
+            <div>
+              <span>Payment method</span>
+              <strong>{printReceipt.payment.method || "CASH"}</strong>
+            </div>
           </div>
 
           {printReceipt.payment.receivedBy && (
             <div className="thermal-receipt-line">
-              <span>Received by</span><strong>{printReceipt.payment.receivedBy}</strong>
+              <span>Received by</span>
+              <strong>{printReceipt.payment.receivedBy}</strong>
             </div>
           )}
           {printReceipt.payment.notes && (
             <div className="thermal-receipt-line">
-              <span>Reference</span><strong>{printReceipt.payment.notes}</strong>
+              <span>Reference</span>
+              <strong>{printReceipt.payment.notes}</strong>
             </div>
           )}
           <footer className="thermal-receipt-footer">Thank you</footer>
